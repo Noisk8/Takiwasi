@@ -1,8 +1,6 @@
 
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-
 import {createHash} from 'node:crypto';
-export async function build(){
 const assets={};
 for(const name of ['manifest.webmanifest','sw.js','offline.html','icon-180.png','icon-192.png','icon-512.png']){
  const bytes=readFileSync('src/pwa/'+name);
@@ -20,8 +18,3 @@ writeFileSync('dist/server/index.js','const HTML = '+JSON.stringify(html)+';\n'+
 // Netlify serves the app through a Function. Keep its publish directory separate from server code.
 mkdirSync('dist/public',{recursive:true});
 writeFileSync('dist/public/favicon.svg',icon);
-}
-
-
-
-if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').href) await build();

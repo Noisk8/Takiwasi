@@ -9,8 +9,7 @@
     "build": "node scripts/build.mjs",
     "prestart": "npm run build",
     "start": "node --env-file-if-exists=.env scripts/server.mjs",
-    "test": "npm run build && node tests.mjs && node oauth.test.mjs && node netlify.test.mjs",
-    "dev": "node --env-file-if-exists=.env scripts/dev.mjs"
+    "test": "npm run build && node tests.mjs && node oauth.test.mjs && node netlify.test.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.4"
