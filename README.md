@@ -1,8 +1,40 @@
 # Takiwasi
 
+Estantería de vinilos con Cover Flow, Cajón, Cuadrícula, búsqueda, fichas por edición y anotaciones privadas de BPM por cuenta. Puedes importar un CSV o conectar tu cuenta con el botón **Conectar con Discogs**. La cuenta se identifica en Discogs. Takiwasi solo lee la colección de esa cuenta y las fichas de las ediciones.
+
 <img width="1283" height="624" alt="imagen" src="https://github.com/user-attachments/assets/4cfd9cc2-76d0-478b-b572-ec042df8ceb3" />
 
-Estantería de vinilos con Cover Flow, Cajón, Cuadrícula, búsqueda, fichas por edición y anotaciones privadas de BPM por cuenta. Puedes importar un CSV o conectar tu cuenta con el botón **Conectar con Discogs**. La cuenta se identifica en Discogs. Takiwasi solo lee la colección de esa cuenta y las fichas de las ediciones.
+# Login Discogs
+
+<div align="center">
+
+https://github.com/user-attachments/assets/498891b5-2300-47c8-863d-503d0b25fb51
+
+</div>
+
+# Filtros de Colección
+
+
+<div align="center">
+  
+https://github.com/user-attachments/assets/1c424368-3846-4c6c-aa19-cb16fa225046
+
+</div>
+
+
+
+
+# Agregar Bpm a tus colecciones
+
+<div align="center">
+
+https://github.com/user-attachments/assets/2d1ca5b0-89b4-41c9-b3c5-832c1797094e
+
+
+</div>
+
+
+
 
 ## Desarrollo en Linux
 
