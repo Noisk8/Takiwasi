@@ -23,7 +23,7 @@ function allowed(env,username){
 }
 const paramsOf=req=>new URL(req.url).searchParams;
 function baseHeaders(){
- return new Headers({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
+ return new Headers({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'});
 }
 function json(data,status=200){
  const headers=baseHeaders();headers.set('Content-Type','application/json; charset=utf-8');
@@ -94,16 +94,38 @@ function projectCollection(d){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
- if(path==='/'&&(req.method==='GET'||req.method==='HEAD')){
+ const host=new URL(env.PUBLIC_ORIGIN || HOST).origin;
+ const publicSite=host.startsWith('https://') && (env.NODE_ENV==='production' || !env.PUBLIC_ORIGIN);
+ const read=req.method==='GET'||req.method==='HEAD';
+ if(read && ['/robots.txt','/sitemap.xml','/favicon.svg','/compartir.png'].includes(path)){
+  const headers=new Headers({'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600'});
+  let content;
+  if(path==='/robots.txt'){
+   headers.set('Content-Type','text/plain; charset=utf-8');
+   content=publicSite?'User-agent: *\nAllow: /\nSitemap: '+host+'/sitemap.xml\n':'User-agent: *\nDisallow: /\n';
+  }else if(path==='/sitemap.xml'){
+   if(!publicSite)return json({error:'No encontrado.'},404);
+   headers.set('Content-Type','application/xml; charset=utf-8');
+   content='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+host+'/</loc></url></urlset>';
+  }else if(path==='/favicon.svg'){
+   headers.set('Content-Type','image/svg+xml');
+   content=ICON;
+  }else{
+   headers.set('Content-Type','image/png');
+   if(req.method==='GET')content=Uint8Array.from(atob(PREVIEW),c=>c.charCodeAt(0));
+  }
+  return new Response(req.method==='HEAD'?null:content,{headers});
+ }
+ if(path==='/'&&read){
   const headers=baseHeaders();
   // Same-origin form POSTs need their Origin for the CSRF check.
   headers.set('Referrer-Policy','same-origin');
   headers.set('content-type','text/html; charset=utf-8');headers.set('X-Frame-Options','SAMEORIGIN');
-  return new Response(req.method==='HEAD'?null:HTML,{headers});
+  if(publicSite && !url.searchParams.has('discogs'))headers.delete('X-Robots-Tag');
+  return new Response(req.method==='HEAD'?null:HTML.replaceAll('__PUBLIC_ORIGIN__',()=>host),{headers});
  }
  if(!path.startsWith('/api/discogs/'))return json({error:'No encontrado.'},404);
  // Standalone sessions authenticate through the sealed Discogs cookies.
- const host=env.PUBLIC_ORIGIN || HOST;
  const user=env.PUBLIC_ORIGIN ? 'discogs-oauth' : req.headers.get('oai-authenticated-user-id')??'';
  if(!user)return json({error:'Abre el sitio desde tu cuenta de ChatGPT.'},401);
  if(path==='/api/discogs/status'&&req.method==='GET'){

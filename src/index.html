@@ -1,9 +1,22 @@
 <!doctype html>
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Hojea tu colección de discos en una estantería interactiva.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://i.discogs.com https://img.discogs.com; connect-src 'self'; base-uri 'none'; form-action 'self' https://www.discogs.com">
-<title>Takiwasi · Estantería de discos</title>
+<meta name="description" content="Explora tu colección de vinilos de Discogs o importa un CSV. Consulta las pistas de cada edición y guarda tus BPM por canción en Takiwasi.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://i.discogs.com https://img.discogs.com; connect-src 'self'; base-uri 'none'; form-action 'self' https://www.discogs.com">
+<title>Takiwasi · Tu colección de vinilos y BPM</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="__PUBLIC_ORIGIN__/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Takiwasi">
+<meta property="og:title" content="Takiwasi · Tu colección de vinilos y BPM">
+<meta property="og:description" content="Explora tu colección de vinilos de Discogs o importa un CSV. Consulta las pistas de cada edición y guarda tus BPM por canción en Takiwasi.">
+<meta property="og:url" content="__PUBLIC_ORIGIN__/">
+<meta property="og:image" content="__PUBLIC_ORIGIN__/compartir.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Takiwasi, tu colección de vinilos">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Takiwasi","url":"__PUBLIC_ORIGIN__/","inLanguage":"es"}</script>
 <style>
 :root{color-scheme:dark;--ink:#f1ece1;--muted:#afbcb7;--acid:#99dfca;--line:#98c9ba38;--bg:#101918;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:1rem}button,input,select{font:inherit}button,select{cursor:pointer}button,a,select,input{-webkit-tap-highlight-color:transparent}button{color:inherit}a{color:var(--acid);text-underline-offset:4px}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acid);outline-offset:4px}[hidden]{display:none!important}
 header,main,footer{max-width:1280px;margin:auto;padding-inline:clamp(18px,5vw,72px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:76px;border-bottom:1px solid var(--line)}.logo{display:flex;align-items:center;gap:9px;font-size:1.45rem;font-weight:850;letter-spacing:-.07em}.logo-dot{width:25px;height:25px;border-radius:50%;background:repeating-radial-gradient(circle,var(--acid) 0 1px,#1f2914 2px 3px);display:grid;place-items:center}.logo-dot:after{content:'';width:5px;height:5px;border-radius:100%;background:var(--acid)}.btn,.chip{background:transparent;border:1px solid var(--line);border-radius:7px;padding:10px 15px;min-height:44px}.primary{background:var(--acid);border-color:var(--acid);color:#171d10;font-weight:750}.btn:hover,.chip:hover{border-color:var(--acid)}.label{color:var(--acid);font:700 .88rem ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
@@ -48,7 +61,7 @@ body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),v
 <g transform="translate(0 43)"><rect width="440" height="72" fill="url(#brocade)"/>
 <path d="M0 -8h110l8-8h104l8 8h210M0 84h68l10 10h80l10-10h128l10 10h134M8 100h42l12 12h119l12-12h84" fill="none" stroke="#69b29e" stroke-width="1"/>
 <g fill="#cea18b"><circle cx="8" cy="100" r="2"/><circle cx="277" cy="100" r="2"/><circle cx="222" cy="-16" r="2"/></g></g>
-</svg><div><div class="label">Archivo de discos</div><h1>Tu estantería.</h1><p id="source">Una colección de muestra para explorar las vistas.</p><p id="connection-notice" role="status" hidden></p></div><div class="count" id="count"></div></div>
+</svg><div><div class="label">Archivo de discos</div><h1>Tu estantería de vinilos.</h1><p id="source">Explora la muestra, conecta tu colección de Discogs o importa un CSV para ver tus discos y sus pistas.</p><p id="connection-notice" role="status" hidden></p></div><div class="count" id="count"></div></div>
 <div class="toolbar">
 <div class="seg" role="group" aria-label="Vista"><button data-mode="shelf" aria-pressed="true">Estantería</button><button data-mode="crate" aria-pressed="false">Cajón</button><button data-mode="grid" aria-pressed="false">Cuadrícula</button></div>
 <label class="sr" for="search">Buscar discos</label><input type="search" id="search" placeholder="Buscar artista, disco o sello">

@@ -159,3 +159,30 @@ try {
  rmSync(dir,{recursive:true,force:true});
 }
 console.log('SQLite BPM verified across restart, account switches, rename, update validation and deletion.');
+
+const production={PUBLIC_ORIGIN:'https://vinilos.example.org',NODE_ENV:'production'};
+const publicPage=(path,method='GET',config=production)=>worker.fetch(new Request('https://alias.example.org'+path,{method}),config);
+const homePage=await publicPage('/');
+const markup=await homePage.text();
+assert.equal(homePage.headers.get('x-robots-tag'),null);
+assert.ok(markup.includes('rel="canonical" href="https://vinilos.example.org/"'));
+const structured=JSON.parse(markup.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+assert.equal(structured.url,production.PUBLIC_ORIGIN+'/');
+assert.equal(structured.name,'Takiwasi');
+assert.match(await(await publicPage('/robots.txt')).text(),/Sitemap: https:\/\/vinilos.example.org\/sitemap.xml/);
+const sitemap=await(await publicPage('/sitemap.xml')).text();
+assert.equal(sitemap.match(/<loc>/g).length,1);
+assert.ok(sitemap.includes('<loc>'+production.PUBLIC_ORIGIN+'/</loc>'));
+for(const path of ['/?discogs=connected','/api/discogs/status','/api/discogs/collection','/no-existe']){
+ assert.equal((await publicPage(path)).headers.get('x-robots-tag'),'noindex');
+}
+const dev={PUBLIC_ORIGIN:'http://localhost:3000'};
+assert.equal((await publicPage('/','GET',dev)).headers.get('x-robots-tag'),'noindex');
+assert.equal((await publicPage('/sitemap.xml','GET',dev)).status,404);
+for(const [path,type] of [['/compartir.png','image/png'],['/favicon.svg','image/svg+xml']]){
+ const asset=await publicPage(path);
+ assert.equal(asset.headers.get('content-type'),type);
+ assert.ok((await asset.arrayBuffer()).byteLength>0);
+ assert.equal(await(await publicPage(path,'HEAD')).text(),'');
+}
+console.log('SEO verificado en producción y desarrollo, incluidas las rutas privadas.');
