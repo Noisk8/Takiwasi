@@ -92,7 +92,7 @@ function projectCollection(d){
  const names=a=>take(a,16).map(x=>({name:bodyText(x?.name)}));
  return {pagination:{pages:Number(d.pagination?.pages)||1},releases:take(d.releases,100).map(x=>{
   const b=x?.basic_information??{};
-  return {id:x?.id,basic_information:{id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
+  return {id:x?.id,folder_id:x?.folder_id,rating:x?.rating,basic_information:{genres:value(b.genres,30),styles:value(b.styles,60),id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
  })};
 }
 export default {async fetch(req,env){
@@ -187,10 +187,11 @@ export default {async fetch(req,env){
   }catch{return redirect('/?discogs=error',[cleared]);}
  }
  const isCollection=path==='/api/discogs/collection';
+ const isFolders=path==='/api/discogs/folders';
  const release=/^\/api\/discogs\/release\/([0-9]{1,12})$/.exec(path);
  const bpms=/^\/api\/discogs\/bpms\/([1-9][0-9]{0,11})$/.exec(path);
  const bpmRequest=env.bpmStore && bpms && ['GET','POST'].includes(req.method);
- if(!bpmRequest && (req.method!=='GET'||(!isCollection&&!release)))return json({error:'No encontrado.'},404);
+ if(!bpmRequest && (req.method!=='GET'||(!isCollection&&!isFolders&&!release)))return json({error:'No encontrado.'},404);
  if(!configured(env))return json({error:'El acceso con Discogs aún no está configurado.'},503);
  const s=await unseal(env,req,SESSION,user);
  if(!s||!validUser(s.username)||!validToken(s.access)||!validToken(s.secret))return json({error:'Conecta tu cuenta de Discogs para continuar.'},401);
@@ -209,12 +210,16 @@ export default {async fetch(req,env){
  }
  const page=Number(url.searchParams.get('page')??1);
  if(isCollection&&(!Number.isSafeInteger(page)||page<1))return json({error:'Página fuera de rango.'},400);
- const upstream=isCollection?'/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page:'/releases/'+release[1];
+ const upstream=isFolders?'/users/'+percent(s.username)+'/collection/folders':isCollection?'/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page:'/releases/'+release[1];
  try{
   const response=await discogs(env,upstream,{oauth:{oauth_token:s.access},secret:s.secret});
   const messages={401:'La autorización venció o fue revocada. Desconecta y vuelve a conectar Discogs.',403:'Discogs no autorizó esta consulta.',404:'Discogs no encontró ese recurso.',429:'Discogs limitó temporalmente las consultas. Intenta más tarde.'};
   if(!response.ok)return json({error:messages[response.status]??'Discogs no pudo completar la consulta.'},messages[response.status]?response.status:502);
   const d=await response.json();
+  if(isFolders){
+   if(!Array.isArray(d.folders))return json({error:'No se pudieron leer las carpetas.'},502);
+   return json({folders:d.folders.filter(f=>Number.isSafeInteger(f?.id)&&f.id>0).map(f=>({id:f.id,name:bodyText(f.name)}))});
+  }
   if(isCollection&&!Array.isArray(d.releases))return json({error:'Respuesta inesperada de Discogs.'},502);
   return json(isCollection?projectCollection(d):projectRelease(d));
  }catch{return json({error:'No se pudo consultar Discogs. Intenta de nuevo.'},502);}

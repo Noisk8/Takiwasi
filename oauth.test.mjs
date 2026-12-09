@@ -24,7 +24,8 @@ globalThis.fetch=async(url,opts)=>{
  if(u.pathname==='/oauth/request_token'){assert.ok(opts.headers.Authorization.includes('oauth_callback="'+encodeURIComponent(expectedCallback)+'"'));return new Response('oauth_token=pending&oauth_token_secret=flowSecret&oauth_callback_confirmed=true');}
  if(u.pathname==='/oauth/access_token'){assert.equal(opts.method,'POST');assert.match(opts.headers.Authorization,/oauth_verifier="verifier"/);return new Response('oauth_token=access&oauth_token_secret=accessSecret');}
  if(u.pathname==='/oauth/identity')return Response.json(identity);
- if(u.pathname==='/users/vinyl-user/collection/folders/0/releases')return Response.json({releases:[{id:Number(u.searchParams.get('page')),notes:['private'],basic_information:{id:42,title:'Example'}}],pagination:{pages:2}});
+ if(u.pathname==='/users/vinyl-user/collection/folders')return Response.json({folders:[{id:0,name:'All'},{id:9,name:'Tango'}]});
+ if(u.pathname==='/users/vinyl-user/collection/folders/0/releases')return Response.json({releases:[{id:Number(u.searchParams.get('page')),folder_id:9,rating:4,notes:['private'],basic_information:{id:42,title:'Example'}}],pagination:{pages:2}});
  if(u.pathname==='/releases/42')return Response.json({id:42,tracklist:[{title:'Example track',position:'A1',duration:'6:42'}]});
  throw Error('Unexpected host call');
 };
@@ -106,8 +107,9 @@ const ui={
  mapRelease:r=>r.id,setRecords:rows=>{loaded=Array.from(rows);}
 };
 await runInNewContext(loader+';loadCollection()',ui);
-assert.deepEqual(pages,['/api/discogs/collection?page=1','/api/discogs/collection?page=2']);
+assert.deepEqual(pages,['/api/discogs/collection?page=1','/api/discogs/collection?page=2','/api/discogs/folders']);
 assert.deepEqual(loaded,[1,2]);
+assert.deepEqual(await(await visit('/api/discogs/folders?username=other-user')).json(),{folders:[{id:9,name:'Tango'}]});
 standalone.DISCOGS_ALLOWED_USERS='other-user';
 assert.equal((await visit('/api/discogs/collection')).status,403);
 await visit('/api/discogs/start','POST');

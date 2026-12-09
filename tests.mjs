@@ -92,3 +92,12 @@ flipUI.releaseCache.get('42').data.secondaryImage='';
 await flipUI.flipSleeve(card,flipUI.record);
 assert.match(face.textContent,/no tiene una contraportada/);
 console.log('Giro, imagen secundaria y edición sin imagen verificados.');
+
+const facetUI={};
+runInNewContext(script.slice(script.indexOf('function facetValues'),script.indexOf('function buildFilters')),facetUI);
+const copy=mapRelease({folder_id:9,rating:4,basic_information:{id:42,title:'Disco',genres:['Latin'],styles:['Tango','Milonga'],artists:[{name:'Trío, Sur'}]}},0,new Map([[9,'Mis tangos']]));
+assert.equal(facetUI.matchesFacets(copy,[['folder','Mis tangos'],['artists','Trío, Sur'],['styles','Milonga'],['rating','4 ★']]),true);
+assert.equal(facetUI.matchesFacets(copy,[['folder','Otra carpeta']]),false);
+const [csvCopy]=parseCSV('Title,CollectionFolder,Genre,Style,Rating\nDisco,Mis tangos,Latin,Tango,5');
+assert.equal(facetUI.matchesFacets(csvCopy,[['folder','Mis tangos'],['genres','Latin'],['rating','5 ★']]),true);
+console.log('Filtros combinados de carpeta, metadatos y valoración verificados en API y CSV.');
