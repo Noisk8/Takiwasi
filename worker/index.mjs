@@ -100,6 +100,13 @@ export default {async fetch(req,env){
  const host=new URL(env.PUBLIC_ORIGIN || HOST).origin;
  const publicSite=host.startsWith('https://') && (env.NODE_ENV==='production' || !env.PUBLIC_ORIGIN);
  const read=req.method==='GET'||req.method==='HEAD';
+ if(read && Object.hasOwn(PWA,path)){
+  const png=path.endsWith('.png');
+  const type=png?'image/png':{'/manifest.webmanifest':'application/manifest+json','/sw.js':'text/javascript','/offline.html':'text/html; charset=utf-8'}[path];
+  const headers={'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'};
+  const body=req.method==='HEAD'?null:png?Uint8Array.from(atob(PWA[path]),c=>c.charCodeAt(0)):PWA[path];
+  return new Response(body,{headers});
+ }
  if(read && ['/robots.txt','/sitemap.xml','/favicon.svg','/compartir.png'].includes(path)){
   const headers=new Headers({'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600'});
   let content;

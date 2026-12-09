@@ -27,3 +27,29 @@ assert.deepEqual(await adapter.list(13,'42'),{});
 await adapter.save(12,'42','pos:A1',null);
 assert.deepEqual(await adapter.list(12,'42'),{'pos:B1':128});
 console.log('Netlify Function y adaptador Blobs verificados con almacenamiento simulado.');
+
+const manifestResponse=await handle(request('/manifest.webmanifest'));
+assert.equal(manifestResponse.headers.get('content-type'),'application/manifest+json');
+const manifest=await manifestResponse.json();
+assert.equal(manifest.display,'standalone');
+assert.equal(manifest.start_url,'/');
+for(const size of [180,192,512]){
+ const image=Buffer.from(await(await handle(request('/icon-'+size+'.png'))).arrayBuffer());
+ assert.equal(image.readUInt32BE(16),size);
+ assert.equal(image.readUInt32BE(20),size);
+}
+const {runInNewContext}=await import('node:vm');
+const listeners=new Map(),stored=[];
+const cache={async add(path){stored.push(path);},async match(path){return stored.includes(path)?'offline':undefined;}};
+const service=await(await handle(request('/sw.js'))).text();
+runInNewContext(service,{self:{location:new URL(process.env.PUBLIC_ORIGIN),addEventListener:(name,fn)=>listeners.set(name,fn)},URL,caches:{open:async()=>cache},fetch:async()=>{throw Error('offline');}});
+let pending;
+listeners.get('install')({waitUntil:work=>{pending=work;}});
+await pending;
+assert.deepEqual(stored,['/offline.html']);
+for(const [path,expected] of [['/','offline'],['/api/discogs/status',undefined],['/?discogs=connected',undefined]]){
+ pending=undefined;
+ listeners.get('fetch')({request:{url:request(path).url,mode:'navigate',method:'GET'},respondWith:work=>{pending=work;}});
+ assert.equal(await pending,expected);
+}
+console.log('PWA: manifiesto, iconos y arranque sin conexión verificados.');

@@ -2,9 +2,12 @@
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Explora tu colección de vinilos de Discogs o importa un CSV. Consulta las pistas de cada edición y guarda tus BPM por canción en Takiwasi.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://i.discogs.com https://img.discogs.com; connect-src 'self'; base-uri 'none'; form-action 'self' https://www.discogs.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://i.discogs.com https://img.discogs.com; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self' https://www.discogs.com">
 <title>Takiwasi · Tu colección de vinilos y BPM</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101918">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="canonical" href="__PUBLIC_ORIGIN__/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Takiwasi">
@@ -88,7 +91,7 @@ body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),v
 <div class="deck"><div role="status" aria-atomic="true"><h2><button type="button" class="title-button" id="record-title"></button></h2><p id="record-meta"></p><p id="record-credit" hidden></p></div><div class="controls"><button id="prev" class="btn" aria-label="Disco anterior">‹</button><button id="next" class="btn" aria-label="Disco siguiente">›</button><button id="details" class="btn">Ver ficha</button></div><input type="range" id="range" class="range" aria-label="Posición en la colección" min="1" max="1" value="1"></div>
 <p class="aside-note" id="hint">Arrastra el disco central para girarlo o pulsa G. Usa ← y → para cambiar de disco.</p>
 </main>
-<footer><span>Takiwasi · Estantería independiente</span><span>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</span></footer>
+<footer><button type="button" class="btn" id="install-app" hidden>Instalar Takiwasi</button><span id="install-help" role="status" hidden></span><span>Takiwasi · Estantería independiente</span><span>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</span></footer>
 <dialog id="import-dialog" class="dialog"><div class="dialog-head"><h2>Cargar colección</h2><button class="btn" type="button" data-close>Cerrar</button></div>
 <section><h3>Tu cuenta de Discogs</h3><p id="oauth-status" role="status">Comprobando la conexión…</p>
 <form id="connect-form" action="/api/discogs/start" method="post" hidden><button class="btn primary" type="submit">Conectar con Discogs</button></form>
@@ -559,5 +562,26 @@ $('space').addEventListener('click',e=>{if(Date.now()<blockedClick){e.preventDef
 window.addEventListener('resize',()=>{if(mode!=='grid')renderCards();});
 window.addEventListener('focus',checkExpiry);document.addEventListener('visibilitychange',checkExpiry);
 buildFilters();applyFilters();initOAuth();
+
+if('serviceWorker' in navigator && window.isSecureContext){
+ navigator.serviceWorker.register('/sw.js').catch(()=>{});
+ const install=$('install-app'),help=$('install-help');
+ const standalone=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+ let promptEvent;
+ install.hidden=standalone||!apple;
+ window.addEventListener('beforeinstallprompt',event=>{
+  if(standalone)return;
+  event.preventDefault();promptEvent=event;install.hidden=false;
+ });
+ install.onclick=async()=>{
+  if(!promptEvent){
+   help.hidden=false;help.textContent='En Safari, pulsa Compartir y luego Añadir a pantalla de inicio.';return;
+  }
+  const event=promptEvent;promptEvent=null;install.hidden=true;
+  await event.prompt();
+ };
+ window.addEventListener('appinstalled',()=>{install.hidden=true;help.hidden=true;promptEvent=null;});
+}
 
 </script></body></html>
