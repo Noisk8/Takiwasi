@@ -1,0 +1,203 @@
+diff --git a/oauth.test.mjs b/oauth.test.mjs
+index 38df04e..2c6f81c 100644
+--- a/oauth.test.mjs
++++ b/oauth.test.mjs
+@@ -24,7 +24,8 @@ globalThis.fetch=async(url,opts)=>{
+  if(u.pathname==='/oauth/request_token'){assert.ok(opts.headers.Authorization.includes('oauth_callback="'+encodeURIComponent(expectedCallback)+'"'));return new Response('oauth_token=pending&oauth_token_secret=flowSecret&oauth_callback_confirmed=true');}
+  if(u.pathname==='/oauth/access_token'){assert.equal(opts.method,'POST');assert.match(opts.headers.Authorization,/oauth_verifier="verifier"/);return new Response('oauth_token=access&oauth_token_secret=accessSecret');}
+  if(u.pathname==='/oauth/identity')return Response.json(identity);
+- if(u.pathname==='/users/vinyl-user/collection/folders/0/releases')return Response.json({releases:[{id:Number(u.searchParams.get('page')),notes:['private'],basic_information:{id:42,title:'Example'}}],pagination:{pages:2}});
++ if(u.pathname==='/users/vinyl-user/collection/folders')return Response.json({folders:[{id:0,name:'All'},{id:9,name:'Tango'}]});
++ if(u.pathname==='/users/vinyl-user/collection/folders/0/releases')return Response.json({releases:[{id:Number(u.searchParams.get('page')),folder_id:9,rating:4,notes:['private'],basic_information:{id:42,title:'Example'}}],pagination:{pages:2}});
+  if(u.pathname==='/releases/42')return Response.json({id:42,tracklist:[{title:'Example track',position:'A1',duration:'6:42'}]});
+  throw Error('Unexpected host call');
+ };
+@@ -106,8 +107,9 @@ const ui={
+  mapRelease:r=>r.id,setRecords:rows=>{loaded=Array.from(rows);}
+ };
+ await runInNewContext(loader+';loadCollection()',ui);
+-assert.deepEqual(pages,['/api/discogs/collection?page=1','/api/discogs/collection?page=2']);
++assert.deepEqual(pages,['/api/discogs/collection?page=1','/api/discogs/collection?page=2','/api/discogs/folders']);
+ assert.deepEqual(loaded,[1,2]);
++assert.deepEqual(await(await visit('/api/discogs/folders?username=other-user')).json(),{folders:[{id:9,name:'Tango'}]});
+ standalone.DISCOGS_ALLOWED_USERS='other-user';
+ assert.equal((await visit('/api/discogs/collection')).status,403);
+ await visit('/api/discogs/start','POST');
+diff --git a/src/index.html b/src/index.html
+index c5506e7..e848746 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -49,6 +49,11 @@ body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),v
+ .sleeve-back img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#101918;pointer-events:none}
+ .card img{pointer-events:none}.card{user-select:none}
+ @media(prefers-reduced-motion:reduce){.sleeve{transition:none}}
++
++#filters{margin:0 0 14px;color:var(--muted)}#filters summary{cursor:pointer;width:fit-content;padding:5px 0;color:var(--acid)}
++#filter-fields{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:8px 0}
++#filter-fields label{display:grid;gap:3px;font-size:.85rem;max-width:100%}
++#filter-fields select{max-width:min(18rem,80vw);font-size:.95rem}
+ </style></head>
+ <body>
+ <header><div class="logo"><span class="logo-dot" aria-hidden="true"></span>Takiwasi</div><button class="btn primary" id="open-import">Cargar colección</button></header>
+@@ -74,6 +79,7 @@ body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),v
+ <label class="sr" for="search">Buscar discos</label><input type="search" id="search" placeholder="Buscar artista, disco o sello">
+ <label class="sr" for="sort">Ordenar discos</label><select id="sort"><option value="source">Orden original</option><option value="artist">Artista A–Z</option><option value="title">Título A–Z</option><option value="year">Año ascendente</option></select>
+ </div>
++<details id="filters"><summary>Filtros de colección</summary><div id="filter-fields"></div></details>
+ <div class="stage">
+ <div class="stage-head"><span class="label" id="mode-label">Cover Flow</span><span class="label" id="stage-index"></span></div>
+ <div class="space" id="space" tabindex="0" aria-label="Explorador de portadas. Usa las flechas izquierda y derecha."><div class="empty" id="empty" hidden>No hay discos que coincidan con la búsqueda.</div></div>
+@@ -175,16 +181,18 @@ function parseCSV(text){
+  row.push(field);if(row.some(v=>v.trim()))rows.push(row);
+  const keys=(rows.shift()??[]).map(x=>normalized(x).replace(/[\s_-]/g,''));
+  const col=(...names)=>names.map(n=>keys.indexOf(n)).find(j=>j>=0)??-1;
+- const pos={title:col('title','titulo','release'),artist:col('artist','artista'),label:col('label','sello'),year:col('released','releaseyear','year','ano'),format:col('format','formato'),id:col('releaseid','id')};
++ const pos={title:col('title','titulo','release'),artist:col('artist','artista'),label:col('label','sello'),year:col('released','releaseyear','year','ano'),format:col('format','formato'),folder:col('collectionfolder','folder','carpeta'),genres:col('genres','genre','genero','generos'),styles:col('styles','style','estilo','estilos'),rating:col('rating','collectionrating','valoracion'),id:col('releaseid','id')};
+  if(pos.title<0)throw Error('No encontré la columna Title. Usa un CSV de colección de Discogs.');
+- const result=rows.map((r,i)=>({key:'csv-'+i,source:'csv',title:str(r[pos.title]),artist:str(r[pos.artist])||'Artista sin registrar',label:str(r[pos.label]),year:yearOf(r[pos.year]),format:str(r[pos.format]),id:idOf(r[pos.id])})).filter(r=>r.title);
++ const result=rows.map((r,i)=>({key:'csv-'+i,source:'csv',folder:str(r[pos.folder]),rating:ratingOf(r[pos.rating]),genres:csvList(r[pos.genres]),styles:csvList(r[pos.styles]),formats:csvList(r[pos.format]),title:str(r[pos.title]),artist:str(r[pos.artist])||'Artista sin registrar',label:str(r[pos.label]),year:yearOf(r[pos.year]),format:str(r[pos.format]),id:idOf(r[pos.id])})).filter(r=>r.title);
+  if(!result.length)throw Error('El CSV no contiene discos.');
+  return result;
+ }
+-function mapRelease(row,i){
++function csvList(cell){return str(cell,1000).split(/[,;]/).map(x=>x.trim()).filter(Boolean);}
++function ratingOf(n){return /^[1-5]$/.test(String(n))?String(n)+' ★':'';}
++function mapRelease(row,i,folders=new Map()){
+  const b=row?.basic_information??{};
+  const values=(array,selector)=>Array.isArray(array)?array.map(selector).filter(Boolean).join(', ').slice(0,180):'';
+- return {key:'api-'+i,source:'api',id:idOf(b.id??row?.id),title:str(b.title)||'Sin título',artist:values(b.artists,a=>str(a?.name))||'Artista sin registrar',label:values(b.labels,a=>str(a?.name)),year:yearOf(b.year),format:values(b.formats,a=>str(a?.name)),cover:coverUrl(b.cover_image)||coverUrl(b.thumb)};
++ return {key:'api-'+i,source:'api',folder:row.folder_id?(folders.get(row.folder_id)||'Carpeta '+row.folder_id):'',rating:ratingOf(row.rating),genres:b.genres,styles:b.styles,artists:b.artists?.map(x=>x.name),labels:b.labels?.map(x=>x.name),formats:b.formats?.map(x=>x.name),id:idOf(b.id??row?.id),title:str(b.title)||'Sin título',artist:values(b.artists,a=>str(a?.name))||'Artista sin registrar',label:values(b.labels,a=>str(a?.name)),year:yearOf(b.year),format:values(b.formats,a=>str(a?.name)),cover:coverUrl(b.cover_image)||coverUrl(b.thumb)};
+ }
+ function el(tag,cls,value){
+  const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=value;return node;
+@@ -406,9 +414,34 @@ function refresh(){
+  $('space').hidden=mode==='grid'&&n>0;$('grid').hidden=mode!=='grid'||!n;$('empty').hidden=!!n;
+  if(mode==='grid'){for(const b of $('grid').children)b.setAttribute('aria-current',String(Number(b.dataset.index)===index));}else renderCards();
+ }
++const filterLabels={folder:'Carpeta',genres:'Género',styles:'Estilo',formats:'Formato',year:'Año',artists:'Artista',labels:'Sello',rating:'Valoración'};
++const filterControls=new Map();
++function facetValues(record,key){
++ const value=record[key]??record[{artists:'artist',labels:'label',formats:'format'}[key]];
++ return (Array.isArray(value)?value:[value]).filter(Boolean).map(String);
++}
++function matchesFacets(record,choices){
++ return choices.every(([key,value])=>facetValues(record,key).includes(value));
++}
++function buildFilters(){
++ const fields=$('filter-fields');fields.replaceChildren();filterControls.clear();
++ for(const [key,name] of Object.entries(filterLabels)){
++  const options=[...new Set(records.flatMap(record=>facetValues(record,key)))].sort(collator.compare);
++  if(!options.length)continue;
++  const label=el('label',null,name),select=el('select');
++  select.append(new Option('Todos',''));
++  for(const option of options)select.append(new Option(option,option));
++  select.onchange=()=>applyFilters();filterControls.set(key,select);label.append(select);fields.append(label);
++ }
++ const clear=el('button','btn','Limpiar filtros');clear.type='button';
++ clear.onclick=()=>{for(const select of filterControls.values())select.value='';applyFilters();};
++ fields.append(clear);$('filters').hidden=!filterControls.size;
++}
+ function applyFilters(reset=true){
++ const choices=Array.from(filterControls,([key,select])=>[key,select.value]).filter(([,value])=>value);
++ $('filters').querySelector('summary').textContent='Filtros de colección'+(choices.length?' ('+choices.length+')':'');
+  const query=normalized($('search').value).split(/\s+/).filter(Boolean);const sort=$('sort').value;
+- filtered=records.filter(r=>{const hay=normalized([r.title,r.artist,r.label,r.year,r.format].join(' '));return query.every(q=>hay.includes(q));});
++ filtered=records.filter(r=>{const hay=normalized([r.title,r.artist,r.label,r.year,r.format].join(' '));return query.every(q=>hay.includes(q))&&matchesFacets(r,choices);});
+  if(sort==='artist'||sort==='title')filtered.sort((a,b)=>collator.compare(a[sort],b[sort]));
+  if(sort==='year')filtered.sort((a,b)=>(a.year||9999)-(b.year||9999));
+  if(reset){index=0;limit=48;}
+@@ -431,7 +464,7 @@ function setRecords(data,type,label,user,expiresAt=0){
+   const a=el('a',null,'Data provided by Discogs');a.href=profileUrl(user);a.target='_blank';a.rel='noopener';$('source').append(' · ',a);
+   liveTimer=setTimeout(checkExpiry,Math.max(0,liveUntil-Date.now()));
+  }
+- $('search').value='';$('sort').value='source';applyFilters();
++ $('search').value='';$('sort').value='source';buildFilters();applyFilters();
+ }
+ function setDemo(label='Una colección de muestra para explorar las vistas.'){setRecords(demoRows,'demo',label);}
+ function checkExpiry(){
+@@ -458,7 +491,15 @@ async function loadCollection(){
+    raw.push(...body.releases);pages=Math.max(1,Number(body.pagination?.pages)||1);page++;
+   }
+   if(request!==ctl)return;
+-  setRecords(raw.map(mapRelease),'api','Discogs · '+oauth.username+(partial?' · carga parcial por límite de Discogs ('+raw.length+' discos). Vuelve a cargar más tarde.':''),oauth.username,oauth.expiresAt);
++  const folders=new Map();
++  if(raw.some(row=>row.folder_id)){
++   try{
++    const res=await fetch('/api/discogs/folders',{signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(12000)]),cache:'no-store'});
++    if(res.ok){for(const f of (await res.json()).folders)folders.set(f.id,f.name);}
++   }catch{/* The folder IDs still distinguish copies when names are unavailable. */}
++  }
++  if(request!==ctl)return;
++  setRecords(raw.map((row,i)=>mapRelease(row,i,folders)),'api','Discogs · '+oauth.username+(partial?' · carga parcial por límite de Discogs ('+raw.length+' discos). Vuelve a cargar más tarde.':''),oauth.username,oauth.expiresAt);
+   progress(raw.length?'':'Tu cuenta de Discogs está conectada, pero no tiene discos en la colección.');if($('import-dialog').open)$('import-dialog').close();
+  }catch(err){if(request===ctl)progress(err.name==='TimeoutError'?'Discogs tardó demasiado. Vuelve a intentarlo.':err.message,true);}
+  finally{if(request===ctl){request=null;$('fetch-collection').disabled=false;}}
+@@ -517,6 +558,6 @@ $('space').addEventListener('pointercancel',()=>{drag=null;});
+ $('space').addEventListener('click',e=>{if(Date.now()<blockedClick){e.preventDefault();e.stopPropagation();}},true);
+ window.addEventListener('resize',()=>{if(mode!=='grid')renderCards();});
+ window.addEventListener('focus',checkExpiry);document.addEventListener('visibilitychange',checkExpiry);
+-applyFilters();initOAuth();
++buildFilters();applyFilters();initOAuth();
+ 
+ </script></body></html>
+diff --git a/tests.mjs b/tests.mjs
+index eb783fb..4a19172 100644
+--- a/tests.mjs
++++ b/tests.mjs
+@@ -92,3 +92,12 @@ flipUI.releaseCache.get('42').data.secondaryImage='';
+ await flipUI.flipSleeve(card,flipUI.record);
+ assert.match(face.textContent,/no tiene una contraportada/);
+ console.log('Giro, imagen secundaria y edición sin imagen verificados.');
++
++const facetUI={};
++runInNewContext(script.slice(script.indexOf('function facetValues'),script.indexOf('function buildFilters')),facetUI);
++const copy=mapRelease({folder_id:9,rating:4,basic_information:{id:42,title:'Disco',genres:['Latin'],styles:['Tango','Milonga'],artists:[{name:'Trío, Sur'}]}},0,new Map([[9,'Mis tangos']]));
++assert.equal(facetUI.matchesFacets(copy,[['folder','Mis tangos'],['artists','Trío, Sur'],['styles','Milonga'],['rating','4 ★']]),true);
++assert.equal(facetUI.matchesFacets(copy,[['folder','Otra carpeta']]),false);
++const [csvCopy]=parseCSV('Title,CollectionFolder,Genre,Style,Rating\nDisco,Mis tangos,Latin,Tango,5');
++assert.equal(facetUI.matchesFacets(csvCopy,[['folder','Mis tangos'],['genres','Latin'],['rating','5 ★']]),true);
++console.log('Filtros combinados de carpeta, metadatos y valoración verificados en API y CSV.');
+diff --git a/worker/index.mjs b/worker/index.mjs
+index 0af7b08..148b99d 100644
+--- a/worker/index.mjs
++++ b/worker/index.mjs
+@@ -92,7 +92,7 @@ function projectCollection(d){
+  const names=a=>take(a,16).map(x=>({name:bodyText(x?.name)}));
+  return {pagination:{pages:Number(d.pagination?.pages)||1},releases:take(d.releases,100).map(x=>{
+   const b=x?.basic_information??{};
+-  return {id:x?.id,basic_information:{id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
++  return {id:x?.id,folder_id:x?.folder_id,rating:x?.rating,basic_information:{genres:value(b.genres,30),styles:value(b.styles,60),id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
+  })};
+ }
+ export default {async fetch(req,env){
+@@ -187,10 +187,11 @@ export default {async fetch(req,env){
+   }catch{return redirect('/?discogs=error',[cleared]);}
+  }
+  const isCollection=path==='/api/discogs/collection';
++ const isFolders=path==='/api/discogs/folders';
+  const release=/^\/api\/discogs\/release\/([0-9]{1,12})$/.exec(path);
+  const bpms=/^\/api\/discogs\/bpms\/([1-9][0-9]{0,11})$/.exec(path);
+  const bpmRequest=env.bpmStore && bpms && ['GET','POST'].includes(req.method);
+- if(!bpmRequest && (req.method!=='GET'||(!isCollection&&!release)))return json({error:'No encontrado.'},404);
++ if(!bpmRequest && (req.method!=='GET'||(!isCollection&&!isFolders&&!release)))return json({error:'No encontrado.'},404);
+  if(!configured(env))return json({error:'El acceso con Discogs aún no está configurado.'},503);
+  const s=await unseal(env,req,SESSION,user);
+  if(!s||!validUser(s.username)||!validToken(s.access)||!validToken(s.secret))return json({error:'Conecta tu cuenta de Discogs para continuar.'},401);
+@@ -209,12 +210,16 @@ export default {async fetch(req,env){
+  }
+  const page=Number(url.searchParams.get('page')??1);
+  if(isCollection&&(!Number.isSafeInteger(page)||page<1))return json({error:'Página fuera de rango.'},400);
+- const upstream=isCollection?'/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page:'/releases/'+release[1];
++ const upstream=isFolders?'/users/'+percent(s.username)+'/collection/folders':isCollection?'/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page:'/releases/'+release[1];
+  try{
+   const response=await discogs(env,upstream,{oauth:{oauth_token:s.access},secret:s.secret});
+   const messages={401:'La autorización venció o fue revocada. Desconecta y vuelve a conectar Discogs.',403:'Discogs no autorizó esta consulta.',404:'Discogs no encontró ese recurso.',429:'Discogs limitó temporalmente las consultas. Intenta más tarde.'};
+   if(!response.ok)return json({error:messages[response.status]??'Discogs no pudo completar la consulta.'},messages[response.status]?response.status:502);
+   const d=await response.json();
++  if(isFolders){
++   if(!Array.isArray(d.folders))return json({error:'No se pudieron leer las carpetas.'},502);
++   return json({folders:d.folders.filter(f=>Number.isSafeInteger(f?.id)&&f.id>0).map(f=>({id:f.id,name:bodyText(f.name)}))});
++  }
+   if(isCollection&&!Array.isArray(d.releases))return json({error:'Respuesta inesperada de Discogs.'},502);
+   return json(isCollection?projectCollection(d):projectRelease(d));
+  }catch{return json({error:'No se pudo consultar Discogs. Intenta de nuevo.'},502);}

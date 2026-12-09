@@ -1,0 +1,158 @@
+diff --git a/src/index.html b/src/index.html
+index 8d0a0ec..c5506e7 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -42,6 +42,13 @@ body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),v
+ .stage:before{background-image:repeating-linear-gradient(90deg,transparent 0 7px,#9ac8b2 7px 8px),repeating-linear-gradient(0deg,transparent 0 3px,#c6d9cb 3px 4px);opacity:.046}
+ .dialog{backdrop-filter:blur(14px)}.dialog::backdrop{background:#081411b8}
+ @media(max-width:580px){.intro{min-height:0}.intro>div:first-of-type{max-width:100%}.loom{width:36%;height:42px;opacity:.58}.intro h1{font-size:clamp(2.8rem,11vw,4rem)}}
++.sleeve{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .48s ease}
++.card[data-back] .sleeve{transform:rotateY(180deg)}
++.sleeve>.art,.sleeve-back{position:absolute;inset:0;backface-visibility:hidden}
++.sleeve-back{transform:rotateY(180deg);background:#172422;color:var(--ink);display:grid;place-items:center;padding:10%;border:1px solid var(--line);border-radius:3px}
++.sleeve-back img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#101918;pointer-events:none}
++.card img{pointer-events:none}.card{user-select:none}
++@media(prefers-reduced-motion:reduce){.sleeve{transition:none}}
+ </style></head>
+ <body>
+ <header><div class="logo"><span class="logo-dot" aria-hidden="true"></span>Takiwasi</div><button class="btn primary" id="open-import">Cargar colección</button></header>
+@@ -73,7 +80,7 @@ body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),v
+ <div class="grid-view" id="grid" hidden></div><button class="btn more" id="more" hidden>Mostrar más</button>
+ </div>
+ <div class="deck"><div role="status" aria-atomic="true"><h2><button type="button" class="title-button" id="record-title"></button></h2><p id="record-meta"></p><p id="record-credit" hidden></p></div><div class="controls"><button id="prev" class="btn" aria-label="Disco anterior">‹</button><button id="next" class="btn" aria-label="Disco siguiente">›</button><button id="details" class="btn">Ver ficha</button></div><input type="range" id="range" class="range" aria-label="Posición en la colección" min="1" max="1" value="1"></div>
+-<p class="aside-note" id="hint">Arrastra las portadas o usa ← y → para recorrer tus discos.</p>
++<p class="aside-note" id="hint">Arrastra el disco central para girarlo o pulsa G. Usa ← y → para cambiar de disco.</p>
+ </main>
+ <footer><span>Takiwasi · Estantería independiente</span><span>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</span></footer>
+ <dialog id="import-dialog" class="dialog"><div class="dialog-head"><h2>Cargar colección</h2><button class="btn" type="button" data-close>Cerrar</button></div>
+@@ -333,6 +340,39 @@ function setIndex(value,gridChange=false){
+  index=Math.max(0,Math.min(filtered.length-1,value));if(mode==='grid'&&!gridChange&&index>=limit){limit=Math.ceil((index+1)/48)*48;renderGrid();}
+  refresh();
+ }
++async function flipSleeve(card,record){
++ if(card.hasAttribute('data-back')){card.removeAttribute('data-back');return;}
++ card.setAttribute('data-back','');
++ const face=card.querySelector('.sleeve-back');
++ if(face.dataset.ready || face.dataset.loading)return;
++ face.textContent='Buscando la contraportada…';
++ face.dataset.loading='1';
++ try{
++  let secondary='';
++  if(record.id && oauth.connected){
++   const cached=releaseCache.get(record.id);
++   let data=cached?.data;
++   if(!cached || Date.now()-cached.time>=600000){
++    const response=await fetch('/api/discogs/release/'+record.id,{cache:'no-store',signal:AbortSignal.timeout(12000)});
++    if(!response.ok)throw Error();
++    data=await response.json();
++    if(idOf(data.id)!==record.id)throw Error();
++    if(!card.isConnected)return;
++    if(releaseCache.size>=30)releaseCache.delete(releaseCache.keys().next().value);
++    releaseCache.set(record.id,{time:Date.now(),data});
++   }
++   secondary=coverUrl(data.secondaryImage);
++  }
++  face.textContent='Esta edición no tiene una contraportada disponible.';
++  if(secondary){
++   const img=el('img');img.alt='Imagen secundaria de '+record.title+' en Discogs';img.referrerPolicy='no-referrer';
++   img.onerror=()=>{face.textContent='No se pudo cargar la imagen. Gira de nuevo para reintentar.';delete face.dataset.ready;};
++   img.src=secondary;face.replaceChildren(img);
++  }
++  if(oauth.connected || record.source==='demo')face.dataset.ready='1';
++ }catch{face.textContent='No se pudo consultar la imagen. Gira de nuevo para reintentar.';}
++ finally{delete face.dataset.loading;}
++}
+ function renderCards(){
+  const keep=new Set();
+  filtered.slice(Math.max(0,index-4),index+5).forEach((r,i)=>{
+@@ -340,7 +380,8 @@ function renderCards(){
+   if(ad>(mode==='shelf'?4:3))return;
+   keep.add(r.key);
+   let b=cards.get(r.key);
+-  if(!b){b=el('button','card');b.type='button';b.tabIndex=-1;b.setAttribute('aria-label',r.title+' de '+r.artist);b.append(art(r));b.onclick=()=>{const k=filtered.indexOf(r);if(k>=0){setIndex(k);detail(r);}};cards.set(r.key,b);$('space').append(b);}
++  if(!b){b=el('button','card');b.type='button';b.tabIndex=-1;b.setAttribute('aria-label',r.title+' de '+r.artist);const sleeve=el('span','sleeve');sleeve.append(art(r),el('span','sleeve-back'));b.append(sleeve);b.onclick=()=>{const k=filtered.indexOf(r);if(k>=0){setIndex(k);detail(r);}};cards.set(r.key,b);$('space').append(b);}
++  if(d!==0||mode!=='shelf')b.removeAttribute('data-back');
+   const width=$('space').clientWidth||600;const shelf=mode==='shelf',step=Math.min(width*.175,165);
+   const x=shelf?d*step:Math.abs(d)*6+d*11;
+   const y=shelf?ad*4:d<0?ad*25:-ad*23;
+@@ -378,7 +419,7 @@ function setMode(next){
+  mode=next;
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+  $('mode-label').textContent={shelf:'Cover Flow',crate:'Vista de cajón',grid:'Cuadrícula'}[mode];
+- $('hint').textContent=mode==='grid'?'Selecciona una portada para abrir la ficha del disco.':'Arrastra las portadas o usa ← y → para recorrer tus discos.';
++ $('hint').textContent=mode==='grid'?'Selecciona una portada para abrir la ficha del disco.':mode==='shelf'?'Arrastra el disco central para girarlo o pulsa G. Usa ← y → para cambiar de disco.':'Arrastra las portadas o usa ← y → para recorrer tus discos.';
+  if(mode==='grid'){limit=Math.max(48,Math.ceil((index+1)/48)*48);renderGrid();}else $('more').hidden=true;
+  refresh();
+ }
+@@ -452,18 +493,26 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.data
+ $('search').oninput=()=>applyFilters();$('sort').onchange=()=>applyFilters();
+ $('record-title').onclick=$('details').onclick=()=>detail(filtered[index]);$('prev').onclick=()=>setIndex(index-1);$('next').onclick=()=>setIndex(index+1);
+ $('range').oninput=()=>setIndex(Number($('range').value)-1);$('more').onclick=()=>{const old=limit;limit+=48;renderGrid();$('grid').children[old]?.focus();};
+-$('space').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End'||e.key==='Enter'){e.preventDefault();if(e.key==='Enter')detail(filtered[index]);else setIndex(e.key==='Home'?0:e.key==='End'?filtered.length-1:index+(e.key==='ArrowLeft'?-1:1));}});
++$('space').addEventListener('keydown',e=>{if(e.key.toLowerCase()==='g'&&mode==='shelf'&&filtered[index]&&!e.repeat){e.preventDefault();flipSleeve(cards.get(filtered[index].key),filtered[index]);return;}if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End'||e.key==='Enter'){e.preventDefault();if(e.key==='Enter')detail(filtered[index]);else setIndex(e.key==='Home'?0:e.key==='End'?filtered.length-1:index+(e.key==='ArrowLeft'?-1:1));}});
+ let drag=null,blockedClick=0;
+-$('space').addEventListener('pointerdown',e=>{if(e.button===0&&e.isPrimary)drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:index};});
++$('space').addEventListener('pointerdown',e=>{if(e.button===0&&e.isPrimary)drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:index,flip:mode==='shelf'&&filtered[index]&&e.target.closest('.card')===cards.get(filtered[index].key)};});
+ $('space').addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.active&&Math.abs(dx)>13&&Math.abs(dx)>Math.abs(dy)){
+   drag.active=true;try{$('space').setPointerCapture(e.pointerId);}catch{}
+  }
+- if(drag.active){setIndex(drag.start-Math.round(dx/(mode==='crate'?52:85)));e.preventDefault();}
++ if(drag.active){if(drag.flip){e.preventDefault();return;}setIndex(drag.start-Math.round(dx/(mode==='crate'?52:85)));e.preventDefault();}
++});
++$('space').addEventListener('pointerup',e=>{
++ if(drag?.id!==e.pointerId)return;
++ if(drag.active){
++  blockedClick=Date.now()+260;
++  if(drag.flip && mode==='shelf' && index===drag.start && filtered[index] && Math.abs(e.clientX-drag.x)>=26)
++   flipSleeve(cards.get(filtered[index].key),filtered[index]);
++ }
++ drag=null;
+ });
+-$('space').addEventListener('pointerup',()=>{if(drag?.active)blockedClick=Date.now()+260;drag=null;});
+ $('space').addEventListener('pointercancel',()=>{drag=null;});
+ $('space').addEventListener('click',e=>{if(Date.now()<blockedClick){e.preventDefault();e.stopPropagation();}},true);
+ window.addEventListener('resize',()=>{if(mode!=='grid')renderCards();});
+diff --git a/tests.mjs b/tests.mjs
+index 1e29e40..eb783fb 100644
+--- a/tests.mjs
++++ b/tests.mjs
+@@ -75,3 +75,20 @@ assert.deepEqual(savedRequest,{path:'/api/discogs/bpms/42',edit:{track:'pos:A1',
+ assert.equal(notes['pos:A1'],128.5);
+ assert.equal(values.size,0);
+ console.log('Account BPM field loads and writes the release annotation.');
++
++const flipSource=script.slice(script.indexOf('async function flipSleeve'),script.indexOf('function renderCards'));
++const face={dataset:{},replaceChildren(img){this.img=img;}};
++const attrs=new Set();
++const card={isConnected:true,hasAttribute:k=>attrs.has(k),setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k),querySelector:()=>face};
++const flipUI={card,record:{id:'42',title:'Edición'},oauth:{connected:true},releaseCache:new Map(),coverUrl,idOf:String,AbortSignal,el:()=>({}),
++ fetch:async()=>Response.json({id:42,secondaryImage:'https://i.discogs.com/back.jpg'})};
++await runInNewContext(flipSource+';flipSleeve(card,record)',flipUI);
++assert.ok(attrs.has('data-back'));
++assert.equal(face.img.src,'https://i.discogs.com/back.jpg');
++await flipUI.flipSleeve(card,flipUI.record);
++assert.equal(attrs.has('data-back'),false);
++delete face.dataset.ready;
++flipUI.releaseCache.get('42').data.secondaryImage='';
++await flipUI.flipSleeve(card,flipUI.record);
++assert.match(face.textContent,/no tiene una contraportada/);
++console.log('Giro, imagen secundaria y edición sin imagen verificados.');
+diff --git a/worker/index.mjs b/worker/index.mjs
+index 53dc504..6e88e73 100644
+--- a/worker/index.mjs
++++ b/worker/index.mjs
+@@ -81,7 +81,10 @@ function projectRelease(d){
+    bpm:typeof t.bpm==='number'?t.bpm:bodyText(t.bpm,8),sub_tracks:tracks(t.sub_tracks,depth+1)
+   }));
+  }
+- return {id:d.id,country:bodyText(d.country,60),genres:value(d.genres,20),styles:value(d.styles,30),
++ const images=take(d.images,100);
++ const front=images.find(image=>image?.type==='primary');
++ const secondary=images.find(image=>image?.type==='secondary' && image.uri && image.uri!==front?.uri);
++ return {id:d.id,secondaryImage:bodyText(secondary?.uri,2000),country:bodyText(d.country,60),genres:value(d.genres,20),styles:value(d.styles,30),
+   labels:take(d.labels,30).map(x=>({name:bodyText(x?.name),catno:bodyText(x?.catno,60)})),
+   notes:bodyText(d.notes,1400),tracklist:tracks(d.tracklist)};
+ }
