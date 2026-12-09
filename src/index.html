@@ -130,7 +130,7 @@ const demoRows=[
  ['FM Tropical','Bahía Magnética',1990,'Canal Nocturno',9]
 ].map(([title,artist,year,label,i])=>({title,artist,year,label:label.trim(),format:'Vinilo · 12″',source:'demo',key:'demo-'+i}));
 const palettes=[['#44281a','#ed7650','#fff3d1'],['#152e52','#547efb','#f8eddb'],['#2a183f','#ee71b0','#fde6fb'],['#28402a','#9ac666','#fff6de'],['#573b14','#f4b13c','#fff3cd'],['#12353b','#67caca','#e5ffef'],['#4a1c2c','#e95263','#ffe6dd'],['#3d354e','#ab9bde','#fff3ea']];
-let records=demoRows, filtered=[], index=0, mode='shelf', limit=48, source='demo', request=null, liveUntil=0, liveTimer=0;
+let records=demoRows, filtered=[], index=0, mode='shelf', limit=48, source='demo', request=null, liveUntil=0, liveTimer=0, autoLoaded=false;
 const cards=new Map();
 const collator=new Intl.Collator('es',{sensitivity:'base',numeric:true});
 const normalized=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -484,6 +484,7 @@ async function loadCollection(){
  let partial=false;
  const notice=$('connection-notice');
  const progress=(txt,err=false)=>{message(txt,err);notice.textContent=txt;notice.hidden=!txt;notice.classList.toggle('error',err);};
+ if(source!=='api')$('source').textContent='Cargando tu colección de Discogs…';
  try{
   const raw=[];let page=1,pages=1;
   while(page<=pages){
@@ -507,7 +508,7 @@ async function loadCollection(){
   if(request!==ctl)return;
   setRecords(raw.map((row,i)=>mapRelease(row,i,folders)),'api','Discogs · '+oauth.username+(partial?' · carga parcial por límite de Discogs ('+raw.length+' discos). Vuelve a cargar más tarde.':''),oauth.username,oauth.expiresAt);
   progress(raw.length?'':'Tu cuenta de Discogs está conectada, pero no tiene discos en la colección.');if($('import-dialog').open)$('import-dialog').close();
- }catch(err){if(request===ctl)progress(err.name==='TimeoutError'?'Discogs tardó demasiado. Vuelve a intentarlo.':err.message,true);}
+ }catch(err){if(request===ctl){if(source!=='api')$('source').textContent='No se pudo cargar tu colección de Discogs';progress(err.name==='TimeoutError'?'Discogs tardó demasiado. Vuelve a intentarlo.':err.message,true);}}
  finally{if(request===ctl){request=null;$('fetch-collection').disabled=false;}}
 }
 async function initOAuth(){
@@ -523,7 +524,7 @@ async function initOAuth(){
   $('oauth-status').textContent=oauth.connected?'Conectado como '+oauth.username+'. Takiwasi solo lee tu colección.':oauth.configured?'Entra en Discogs, autoriza Takiwasi y vuelve a tu colección. No necesitas copiar un token.':'Conexión pendiente de activar. Mientras tanto puedes importar tu colección con un CSV.';
   $('connect-form').hidden=!oauth.configured||oauth.connected;
   $('connected-actions').hidden=!oauth.connected;
-  if(state==='connected'&&oauth.connected)loadCollection();
+  if(oauth.connected&&!autoLoaded){autoLoaded=true;loadCollection();}
  }catch{$('oauth-status').textContent='No se pudo comprobar la conexión. Puedes usar el CSV.';}
 }
 $('fetch-collection').onclick=loadCollection;
