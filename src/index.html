@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Hojea tu colección de discos en una estantería interactiva.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://i.discogs.com https://img.discogs.com; connect-src 'self'; base-uri 'none'; form-action 'self' https://www.discogs.com">
+<title>Takiwasi · Estantería de discos</title>
+<style>
+:root{color-scheme:dark;--ink:#f1ece1;--muted:#afbcb7;--acid:#99dfca;--line:#98c9ba38;--bg:#101918;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:1rem}button,input,select{font:inherit}button,select{cursor:pointer}button,a,select,input{-webkit-tap-highlight-color:transparent}button{color:inherit}a{color:var(--acid);text-underline-offset:4px}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acid);outline-offset:4px}[hidden]{display:none!important}
+header,main,footer{max-width:1280px;margin:auto;padding-inline:clamp(18px,5vw,72px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:76px;border-bottom:1px solid var(--line)}.logo{display:flex;align-items:center;gap:9px;font-size:1.45rem;font-weight:850;letter-spacing:-.07em}.logo-dot{width:25px;height:25px;border-radius:50%;background:repeating-radial-gradient(circle,var(--acid) 0 1px,#1f2914 2px 3px);display:grid;place-items:center}.logo-dot:after{content:'';width:5px;height:5px;border-radius:100%;background:var(--acid)}.btn,.chip{background:transparent;border:1px solid var(--line);border-radius:7px;padding:10px 15px;min-height:44px}.primary{background:var(--acid);border-color:var(--acid);color:#171d10;font-weight:750}.btn:hover,.chip:hover{border-color:var(--acid)}.label{color:var(--acid);font:700 .88rem ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
+.intro{padding:clamp(25px,4vw,49px) 0 25px;display:flex;justify-content:space-between;align-items:end;gap:1.4rem}.intro h1{font-size:clamp(3rem,8.8vw,7rem);line-height:.89;letter-spacing:-.09em;margin:.42rem 0 .55rem}.intro p{margin:0;color:var(--muted);max-width:28rem}.count{font:700 .95rem ui-monospace,monospace;color:var(--muted);white-space:nowrap}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px}.seg{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px}.seg button{border:0;background:transparent;border-radius:6px;min-height:44px;padding:0 15px;color:var(--muted)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:750}input[type=search],input[type=text],select{background:#172422;border:1px solid var(--line);color:var(--ink);border-radius:7px;min-height:44px;padding:8px 12px}input[type=search]{flex:1;min-width:min(100%,155px)}
+.stage{--size:clamp(138px,30vw,346px);background:radial-gradient(ellipse at 50% 55%,#72634555,transparent 64%),linear-gradient(180deg,#24231d,#181914);border:1px solid var(--line);border-radius:13px 13px 0 0;position:relative;overflow:hidden;isolation:isolate}.stage:before{position:absolute;content:'';inset:0;background:repeating-linear-gradient(0deg,transparent 0 3px,#fff 4px 4.5px);opacity:.027;pointer-events:none}.stage-head{position:absolute;inset:15px 16px auto;display:flex;justify-content:space-between;pointer-events:none;z-index:20}.stage-head .label{font-size:.76rem;color:var(--muted);letter-spacing:.07em}.space{position:relative;height:clamp(298px,45vw,510px);perspective:1000px;touch-action:pan-y;cursor:grab}.space:active{cursor:grabbing}.space:after{content:'';position:absolute;bottom:11%;inset-inline:10%;height:10%;background:#0007;filter:blur(18px);border-radius:50%;pointer-events:none;z-index:-1}.card{position:absolute;left:50%;top:50%;width:var(--size);aspect-ratio:1;padding:0;border:0;background:none;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(var(--s)) rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz));transform-origin:center;z-index:var(--z);opacity:var(--o);transition:transform .42s cubic-bezier(.2,.75,.2,1),opacity .35s;backface-visibility:hidden}.card:hover .art{outline:2px solid var(--acid)}.art{height:100%;aspect-ratio:1;display:block;position:relative;overflow:hidden;isolation:isolate;background:var(--base);color:var(--fg);border:1px solid #ffffff36;border-radius:3px;box-shadow:0 18px 32px #0009,0 2px 5px #000a;text-align:left}.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:3}.art:before,.art:after{content:'';position:absolute;pointer-events:none}.art:before{inset:-19% -35% 12% 16%;background:repeating-radial-gradient(ellipse at 60% 50%,transparent 0 7px,var(--tone) 8px 14px,transparent 15px 22px);transform:rotate(-24deg);opacity:.9}.art:after{width:60%;height:60%;right:-13%;top:9%;border-radius:50%;background:var(--tone);mix-blend-mode:screen;opacity:.45}.art[data-style="1"]:before{background:repeating-linear-gradient(38deg,transparent 0 12px,var(--tone) 13px 24px,transparent 25px 36px);transform:rotate(0)}.art[data-style="2"]:before{background:conic-gradient(from 20deg,var(--tone),transparent 22%,var(--tone) 23%,transparent 55%,var(--tone) 56%,transparent 85%,var(--tone));transform:rotate(-12deg)}.art[data-style="3"]:before{background:repeating-linear-gradient(90deg,var(--tone) 0 3px,transparent 4px 15px);transform:rotate(-36deg)}.art[data-style="4"]:before{background:repeating-radial-gradient(circle at 0% 100%,var(--tone) 0 4px,transparent 5px 19px);transform:rotate(-12deg)}.art-inner{position:absolute;padding:8%;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:space-between}.art-kicker{font:700 clamp(.54rem,1.05vw,.78rem) ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}.art-title{font-size:clamp(1rem,3vw,2.6rem);line-height:.97;font-weight:900;letter-spacing:-.05em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 4px #0008}
+.deck{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:16px clamp(14px,3vw,30px) 20px;background:#182522;border:1px solid var(--line);border-top:0;border-radius:0 0 13px 13px}.deck h2{margin:0;line-height:1.1;font-size:clamp(1.2rem,3vw,2rem);letter-spacing:-.045em}.deck p{margin:5px 0 0;color:var(--muted)}.controls{display:flex;gap:6px;align-items:center}.controls .btn{min-width:44px;padding:8px 10px}.controls button:disabled{opacity:.38;cursor:default}.range{grid-column:1/-1;width:100%;margin:4px 0 0;accent-color:var(--acid)}.empty{position:absolute;inset:40% 14% auto;text-align:center;color:var(--muted);font-size:1.1rem}.grid-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:14px;padding:48px 16px 23px;min-height:210px}.tile{border:0;background:none;padding:0;text-align:left;min-width:0}.tile .art-title{font-size:clamp(.95rem,2vw,1.4rem)}.tile strong,.tile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile strong{margin-top:8px}.tile small{color:var(--muted);font-size:.9rem;margin-top:1px}.tile[aria-current=true] .art{outline:2px solid var(--acid);outline-offset:3px}.more{display:block;margin:0 auto 20px}
+.dialog{width:min(93vw,520px);border:1px solid var(--line);border-radius:14px;background:#162421f5;color:var(--ink);padding:24px;max-height:90dvh;overflow:auto}.dialog::backdrop{background:#0c0d09b8}.dialog h2{margin:0;font-size:1.7rem;letter-spacing:-.045em}.dialog p{color:var(--muted);line-height:1.5}.dialog-head{display:flex;align-items:start;justify-content:space-between;gap:12px}.dialog section+section{border-top:1px solid var(--line);margin-top:20px;padding-top:14px}.dialog h3{margin:0 0 .35rem}.dialog form{display:flex;flex-wrap:wrap;gap:8px}.dialog details{flex-basis:100%;margin-top:7px}.dialog summary{cursor:pointer;color:var(--acid)}.dialog input[type=password]{width:100%;margin:8px 0;background:#172422;border:1px solid var(--line);color:var(--ink);border-radius:7px;min-height:44px;padding:8px 12px}.dialog input[type=text]{flex:1;min-width:140px}.dialog input[type=file]{display:block;width:100%;margin:12px 0}.status{min-height:1.4em}.error{color:#ffafaa!important}.detail-art{width:min(270px,90%);margin:18px auto}.detail-meta{overflow-wrap:anywhere}.aside-note{font-size:.9rem;color:var(--muted);margin:15px 0 0}footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;color:var(--muted);font-size:.85rem;padding-top:22px;padding-bottom:28px}.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;clip:rect(0,0,0,0);overflow:hidden;white-space:nowrap}
+@media(max-width:580px){header{min-height:65px}.intro{display:block}.count{margin-top:12px;display:inline-block}.toolbar{gap:7px}.seg{width:100%}.seg button{flex:1;padding:0 7px}.toolbar select{max-width:43%;font-size:.93rem}.stage-head{inset-inline:10px}.stage{--size:clamp(145px,50vw,225px)}.deck{grid-template-columns:1fr}.range{grid-column:1}.controls{grid-row:2}.controls .btn:last-child{margin-left:auto}.grid-view{grid-template-columns:repeat(auto-fill,minmax(115px,1fr))}}@media(prefers-reduced-motion:reduce){.card{transition:none}}
+
+.title-button{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;letter-spacing:inherit}.title-button:hover{text-decoration:underline;text-underline-offset:4px}.title-button:disabled{cursor:default;text-decoration:none}.detail-dialog{width:min(94vw,720px)}.detail-hero{display:grid;grid-template-columns:112px 1fr;gap:18px;align-items:start;margin:20px 0}.detail-hero .detail-art{width:100%;margin:0}.detail-hero .art-title{font-size:1rem}.detail-hero .art-kicker{font-size:.53rem}.detail-hero p{margin:5px 0}.detail-facts{font-size:.9rem}.detail-tracks{border-top:1px solid var(--line);padding-top:14px}.detail-tracks h3{margin:0}.detail-tracks .track-help{font-size:.86rem;margin:4px 0 12px}.track-table{width:100%;border-collapse:collapse;text-align:left;font-size:.95rem;table-layout:fixed}.track-table th,.track-table td{border-bottom:1px solid var(--line);padding:8px 5px;vertical-align:middle;overflow-wrap:anywhere}.track-table th{font-weight:600;color:var(--muted);font-size:.82rem}.track-table th:first-child{width:12%}.track-table th:nth-child(3){width:14%}.track-table th:nth-child(4){width:17%}.track-table .track-index td{font-weight:700;color:var(--acid);padding-top:13px}.bpm-input{width:100%;min-width:0;padding:5px 4px;background:#171713;border:1px solid var(--line);border-radius:5px;color:var(--ink);min-height:36px;font-size:.9rem}.bpm-input[aria-invalid=true]{border-color:#ffafaa}.detail-auth{margin-bottom:12px}.detail-auth label{flex-basis:100%;color:var(--muted)}.detail-auth input[type=password]{flex:1;min-width:120px;width:auto;margin:0}.detail-auth button{min-height:44px}.detail-status{margin:10px 0}.record-note{font-size:.9rem;white-space:pre-wrap}.detail-vids a{display:inline-block;margin:0 8px 8px 0}.youtube-links{margin:12px 0 0}.detail-credit{display:inline-block;margin-top:4px}.track-table td:nth-child(3){font-variant-numeric:tabular-nums}.bpm-feedback{font-size:.85rem;min-height:1em;margin:6px 0 0}.track-artist{display:block;font-size:.83rem;color:var(--muted);margin-top:2px}
+@media(max-width:480px){.detail-dialog{padding:16px}.detail-hero{grid-template-columns:74px 1fr;gap:12px}.detail-hero .art-title{font-size:.7rem}.track-table th:nth-child(4){width:21%}.track-table th:nth-child(3){width:16%}.track-table th:first-child{width:13%}}
+
+body{background:radial-gradient(ellipse at 78% 8%,#20342e80,transparent 46rem),var(--bg)}
+.logo{gap:14px;letter-spacing:-.045em;font-weight:720}
+.logo-dot{width:23px;height:23px;margin-inline:4px;border-radius:2px;transform:rotate(45deg);border:2px solid var(--acid);background:repeating-linear-gradient(0deg,transparent 0 3px,#9cdbc750 3px 4px)}
+.logo-dot:after{width:9px;height:9px;border:2px solid #dc947a;border-radius:0;background:var(--bg)}
+.intro{position:relative;isolation:isolate;overflow:hidden;min-height:205px}
+.intro>div:first-of-type{max-width:70%}
+.intro h1{font-weight:640;letter-spacing:-.075em}
+.loom{position:absolute;right:0;top:0;width:42%;height:100%;pointer-events:none;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 23%);opacity:.85}
+.count{background:#11201eee;padding:5px 9px;border:1px solid var(--line);border-radius:4px}
+.stage{background:radial-gradient(ellipse at 50% 54%,#304c43aa,transparent 70%),#14201f}
+.stage:before{background-image:repeating-linear-gradient(90deg,transparent 0 7px,#9ac8b2 7px 8px),repeating-linear-gradient(0deg,transparent 0 3px,#c6d9cb 3px 4px);opacity:.046}
+.dialog{backdrop-filter:blur(14px)}.dialog::backdrop{background:#081411b8}
+@media(max-width:580px){.intro{min-height:0}.intro>div:first-of-type{max-width:100%}.loom{width:36%;height:42px;opacity:.58}.intro h1{font-size:clamp(2.8rem,11vw,4rem)}}
+</style></head>
+<body>
+<header><div class="logo"><span class="logo-dot" aria-hidden="true"></span>Takiwasi</div><button class="btn primary" id="open-import">Cargar colección</button></header>
+<main>
+<div class="intro"><svg class="loom" aria-hidden="true" focusable="false" viewBox="0 0 440 200" preserveAspectRatio="xMaxYMid slice">
+<defs>
+ <pattern id="weft" width="8" height="4" patternUnits="userSpaceOnUse"><path d="M0 1h5m1 2h2" stroke="#91b7a4" stroke-width=".7" opacity=".24"/></pattern>
+ <pattern id="brocade" width="96" height="72" patternUnits="userSpaceOnUse">
+  <g fill="none" stroke-linejoin="miter">
+   <path d="M0 36h8v-8h8v-8h8v-8h8V4h32v8h8v8h8v8h8v8h8M0 36h8v8h8v8h8v8h8v8h32v-8h8v-8h8v-8h8v-8h8" stroke="#6eac97" stroke-width="2"/>
+   <path d="M18 36h8v-8h8v-8h8v-8h12v8h8v8h8v8h8M18 36h8v8h8v8h8v8h12v-8h8v-8h8v-8h8" stroke="#b97560" stroke-width="3"/>
+   <path d="m34 36 14-14 14 14-14 14z" stroke="#c9b797"/><path d="m42 36 6-6 6 6-6 6z" fill="#91d0ba"/>
+  </g>
+ </pattern>
+</defs>
+<rect width="440" height="200" fill="url(#weft)"/>
+<g transform="translate(0 43)"><rect width="440" height="72" fill="url(#brocade)"/>
+<path d="M0 -8h110l8-8h104l8 8h210M0 84h68l10 10h80l10-10h128l10 10h134M8 100h42l12 12h119l12-12h84" fill="none" stroke="#69b29e" stroke-width="1"/>
+<g fill="#cea18b"><circle cx="8" cy="100" r="2"/><circle cx="277" cy="100" r="2"/><circle cx="222" cy="-16" r="2"/></g></g>
+</svg><div><div class="label">Archivo de discos</div><h1>Tu estantería.</h1><p id="source">Una colección de muestra para explorar las vistas.</p><p id="connection-notice" role="status" hidden></p></div><div class="count" id="count"></div></div>
+<div class="toolbar">
+<div class="seg" role="group" aria-label="Vista"><button data-mode="shelf" aria-pressed="true">Estantería</button><button data-mode="crate" aria-pressed="false">Cajón</button><button data-mode="grid" aria-pressed="false">Cuadrícula</button></div>
+<label class="sr" for="search">Buscar discos</label><input type="search" id="search" placeholder="Buscar artista, disco o sello">
+<label class="sr" for="sort">Ordenar discos</label><select id="sort"><option value="source">Orden original</option><option value="artist">Artista A–Z</option><option value="title">Título A–Z</option><option value="year">Año ascendente</option></select>
+</div>
+<div class="stage">
+<div class="stage-head"><span class="label" id="mode-label">Cover Flow</span><span class="label" id="stage-index"></span></div>
+<div class="space" id="space" tabindex="0" aria-label="Explorador de portadas. Usa las flechas izquierda y derecha."><div class="empty" id="empty" hidden>No hay discos que coincidan con la búsqueda.</div></div>
+<div class="grid-view" id="grid" hidden></div><button class="btn more" id="more" hidden>Mostrar más</button>
+</div>
+<div class="deck"><div role="status" aria-atomic="true"><h2><button type="button" class="title-button" id="record-title"></button></h2><p id="record-meta"></p><p id="record-credit" hidden></p></div><div class="controls"><button id="prev" class="btn" aria-label="Disco anterior">‹</button><button id="next" class="btn" aria-label="Disco siguiente">›</button><button id="details" class="btn">Ver ficha</button></div><input type="range" id="range" class="range" aria-label="Posición en la colección" min="1" max="1" value="1"></div>
+<p class="aside-note" id="hint">Arrastra las portadas o usa ← y → para recorrer tus discos.</p>
+</main>
+<footer><span>Takiwasi · Estantería independiente</span><span>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</span></footer>
+<dialog id="import-dialog" class="dialog"><div class="dialog-head"><h2>Cargar colección</h2><button class="btn" type="button" data-close>Cerrar</button></div>
+<section><h3>Tu cuenta de Discogs</h3><p id="oauth-status" role="status">Comprobando la conexión…</p>
+<form id="connect-form" action="/api/discogs/start" method="post" hidden><button class="btn primary" type="submit">Conectar con Discogs</button></form>
+<div id="connected-actions" hidden><button class="btn primary" id="fetch-collection" type="button">Cargar mi colección</button> <form action="/api/discogs/logout" method="post" style="display:inline-flex"><button class="btn" type="submit">Desconectar</button></form></div>
+</section>
+<section><h3>Importar archivo CSV</h3><p>Si tu colección es privada, descarga el <a href="https://www.discogs.com/users/export" target="_blank" rel="noopener">CSV de Discogs</a>. El archivo se lee en el navegador y no se sube. El CSV no trae portadas: mostramos diseños de reemplazo.</p><label for="csv">Archivo de colección</label><input id="csv" type="file" accept=".csv,text/csv"></section>
+<p id="import-status" class="status" role="status"></p><button id="demo" class="btn">Volver a la muestra</button></dialog>
+
+<dialog id="detail-dialog" class="dialog detail-dialog" aria-labelledby="detail-title">
+<div class="dialog-head"><div><div id="detail-kind" class="label">Ficha de edición</div><h2 id="detail-title"></h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
+<div class="detail-hero"><div id="detail-art" class="detail-art"></div><div><p class="detail-meta" id="detail-meta"></p><p class="detail-facts" id="detail-facts" hidden></p><a class="detail-credit" id="detail-link" target="_blank" rel="noopener" hidden></a></div></div>
+<div class="detail-tracks"><h3>Tracklist</h3><p id="track-help" class="track-help" hidden>Si Discogs no indica el BPM, puedes anotarlo aquí. Se guarda solo en este navegador.</p>
+<p id="detail-status" class="detail-status" role="status" hidden></p>
+<form id="detail-auth" action="/api/discogs/start" method="post" hidden><button class="btn primary" type="submit">Conectar con Discogs</button></form>
+<table id="detail-table" class="track-table" hidden><thead><tr><th scope="col">Pos.</th><th scope="col">Pista</th><th scope="col">Dur.</th><th scope="col">BPM</th></tr></thead><tbody id="detail-rows"></tbody></table>
+<p id="bpm-feedback" class="bpm-feedback" role="status"></p>
+<p id="detail-notes" class="record-note" hidden></p>
+</div></dialog>
+<script>
+
+'use strict';
+const $=id=>document.getElementById(id);
+const demoRows=[
+ ['Medianoche Magnética','Circuito Fantasma',1984,' órbita records',0],
+ ['Ritmo de Mercurio','Doble Frecuencia',1986,'Estéreo Club',1],
+ ['Ciudad Láser','Signo Eléctrico',1983,'Neón Discos',2],
+ ['Órbita Doméstica','Satélite Rosa',1987,'Canal Nocturno',3],
+ ['Señal de Humo','Vértigo Estéreo',1982,'Discos Radar',4],
+ ['Terminal 9','Pulso Solar',1985,'Autopista',5],
+ ['Ascensor a Venus','Luna Sintética',1988,'Cinta Roja',6],
+ ['La Última Pista','Motor Azul',1989,'Estéreo Club',7],
+ ['Horizonte Artificial','Señal de Tránsito',1981,'Discos Radar',8],
+ ['FM Tropical','Bahía Magnética',1990,'Canal Nocturno',9]
+].map(([title,artist,year,label,i])=>({title,artist,year,label:label.trim(),format:'Vinilo · 12″',source:'demo',key:'demo-'+i}));
+const palettes=[['#44281a','#ed7650','#fff3d1'],['#152e52','#547efb','#f8eddb'],['#2a183f','#ee71b0','#fde6fb'],['#28402a','#9ac666','#fff6de'],['#573b14','#f4b13c','#fff3cd'],['#12353b','#67caca','#e5ffef'],['#4a1c2c','#e95263','#ffe6dd'],['#3d354e','#ab9bde','#fff3ea']];
+let records=demoRows, filtered=[], index=0, mode='shelf', limit=48, source='demo', request=null, liveUntil=0, liveTimer=0;
+const cards=new Map();
+const collator=new Intl.Collator('es',{sensitivity:'base',numeric:true});
+const normalized=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const str=(s,n=180)=>typeof s==='string'?s.trim().slice(0,n):'';
+const yearOf=s=>/^\d{4}$/.test(String(s))?Number(s):0;
+const demoTrackTemplates=[
+ [['Pulso de medianoche','6:18',118],['Frecuencia magnética (Dub)','5:41',118]],
+ [['Mercurio (Versión 12″)','6:45',122],['Órbita FM','4:51',119]],
+ [['Ciudad Láser','5:59',124],['Neón orbital','4:48',122]],
+ [['Órbita Doméstica','6:01',115],['Estación de vuelta','4:27',null]],
+ [['Señal de Humo (Club Mix)','6:52',121],['Sin señal','5:16',null]],
+ [['Terminal 9','7:10',128],['Salida nocturna','5:44',126]],
+ [['Ascensor a Venus','6:09',116],['Gravedad cero (Dub)','5:08',116]],
+ [['La Última Pista','5:59',124],['Pista de regreso','4:08',null]],
+ [['Horizonte Artificial','6:15',114],['Plano inclinado','4:30',112]],
+ [['FM Tropical','5:42',123],['Marea invertida','5:37',121]]
+];
+function bpmOf(value){
+ if(typeof value!=='number'&&typeof value!=='string')return null;
+ const v=String(value).trim().replace(',','.');
+ if(!/^\d{2,3}(\.\d{1,2})?$/.test(v))return null;
+ const n=Number(v);return n>=20&&n<=350?n:null;
+}
+function trackRows(raw,depth=0,prefix=''){
+ if(!Array.isArray(raw)||depth>3)return [];
+ return raw.slice(0,500).flatMap((t,i)=>{
+  if(!t||typeof t!=='object')return [];
+  const key=prefix+i;const title=str(t.title),position=str(t.position,30);
+  const sub=trackRows(t.sub_tracks,depth+1,key+'.');
+  const artist=Array.isArray(t.artists)?t.artists.map(a=>str(a?.name)).filter(Boolean).join(', ').slice(0,180):'';
+  if(t.type_==='heading'||sub.length)return [...(title?[{heading:true,title,key}]:[]),...sub];
+  return title?[{key,position,title,duration:str(t.duration,16),artist,bpm:bpmOf(t.bpm)}]:[];
+ }).slice(0,1000);
+}
+const idOf=s=>/^\d{1,12}$/.test(String(s))?String(s):'';
+const itemUrl=r=>r.id?'https://www.discogs.com/release/'+r.id:'';
+const profileUrl=u=>'https://www.discogs.com/user/'+encodeURIComponent(u)+'/collection';
+function coverUrl(value){
+ try{const u=new URL(value);return u.protocol==='https:'&&['i.discogs.com','img.discogs.com'].includes(u.hostname)&&!u.username&&!u.password&&!u.port?u.href:'';}catch{return '';}
+}
+function parseCSV(text){
+ text=text.replace(/^\uFEFF/,''); const first=text.split(/\r?\n/,1)[0];
+ const sep=first.includes(',')?',':first.includes(';')?';':first.includes('\t')?'\t':',';
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=false;}else field+=c;continue;}
+  if(c==='"'&&!field){quoted=true;continue;}
+  if(c===sep){row.push(field);field='';continue;}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(v=>v.trim()))rows.push(row);row=[];field='';continue;}
+  field+=c;
+ }
+ if(quoted)throw Error('El archivo tiene una comilla sin cerrar.');
+ row.push(field);if(row.some(v=>v.trim()))rows.push(row);
+ const keys=(rows.shift()??[]).map(x=>normalized(x).replace(/[\s_-]/g,''));
+ const col=(...names)=>names.map(n=>keys.indexOf(n)).find(j=>j>=0)??-1;
+ const pos={title:col('title','titulo','release'),artist:col('artist','artista'),label:col('label','sello'),year:col('released','releaseyear','year','ano'),format:col('format','formato'),id:col('releaseid','id')};
+ if(pos.title<0)throw Error('No encontré la columna Title. Usa un CSV de colección de Discogs.');
+ const result=rows.map((r,i)=>({key:'csv-'+i,source:'csv',title:str(r[pos.title]),artist:str(r[pos.artist])||'Artista sin registrar',label:str(r[pos.label]),year:yearOf(r[pos.year]),format:str(r[pos.format]),id:idOf(r[pos.id])})).filter(r=>r.title);
+ if(!result.length)throw Error('El CSV no contiene discos.');
+ return result;
+}
+function mapRelease(row,i){
+ const b=row?.basic_information??{};
+ const values=(array,selector)=>Array.isArray(array)?array.map(selector).filter(Boolean).join(', ').slice(0,180):'';
+ return {key:'api-'+i,source:'api',id:idOf(b.id??row?.id),title:str(b.title)||'Sin título',artist:values(b.artists,a=>str(a?.name))||'Artista sin registrar',label:values(b.labels,a=>str(a?.name)),year:yearOf(b.year),format:values(b.formats,a=>str(a?.name)),cover:coverUrl(b.cover_image)||coverUrl(b.thumb)};
+}
+function el(tag,cls,value){
+ const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=value;return node;
+}
+function art(r){
+ let hash=0;for(const c of r.title)hash=(hash*31+c.charCodeAt(0))>>>0;
+ const [base,tone,fg]=palettes[hash%palettes.length];
+ const a=el('span','art');a.dataset.style=hash%5;a.style.setProperty('--base',base);a.style.setProperty('--tone',tone);a.style.setProperty('--fg',fg);
+ const body=el('span','art-inner');body.append(el('span','art-kicker',r.artist),el('span','art-title',r.title));a.append(body);
+ if(r.cover){const img=el('img');img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';img.addEventListener('error',()=>img.remove(),{once:true});img.src=r.cover;a.append(img);}
+ return a;
+}
+function credit(node,r){
+ node.replaceChildren();const url=itemUrl(r);node.hidden=!url||r.source!=='api';
+ if(!node.hidden){const a=el('a',null,'Data provided by Discogs');a.href=url;a.target='_blank';a.rel='noopener';node.append(a);}
+}
+const releaseCache=new Map();
+let activeDetail=null,detailRequest=null,oauth={configured:false,connected:false};
+function clearDetailRequest(){if(detailRequest){detailRequest.abort();detailRequest=null;}}
+function statusDetail(text,error=false){const p=$('detail-status');p.textContent=text;p.hidden=!text;p.classList.toggle('error',error);}
+function localBpmKey(r,t){return 'surco.bpm.v1.'+(r.id?'release:'+r.id:r.key)+':'+(t.position||t.key)+':'+t.key;}
+function renderTrackTable(r,tracks,accountBpms=null){
+ const positions=new Set(),duplicates=new Set();
+ for(const track of tracks){
+  if(positions.has(track.position))duplicates.add(track.position);
+  positions.add(track.position);
+ }
+ $('track-help').textContent=accountBpms===null?'Los BPM que anotes aquí se guardan en este navegador.':'Tus BPM se guardan en tu cuenta de Takiwasi.';
+ const list=$('detail-rows');list.replaceChildren();
+ $('detail-table').hidden=!tracks.length;$('track-help').hidden=!tracks.length;
+ $('bpm-feedback').textContent='';
+ for(const t of tracks){
+  const tr=el('tr',t.heading?'track-index':'');
+  if(t.heading){const c=el('td',null,t.title);c.colSpan=4;tr.append(c);}
+  else{
+   const name=el('td',null,t.title);if(t.artist)name.append(el('span','track-artist',t.artist));
+   const tempo=el('td');
+   if(t.bpm!==null && accountBpms===null){tempo.textContent=new Intl.NumberFormat('es',{maximumFractionDigits:2}).format(t.bpm);tempo.title=r.source==='demo'?'BPM de ejemplo':'BPM de la fuente';}
+   else{
+    const f=el('input','bpm-input');f.type='text';f.inputMode='decimal';f.placeholder='—';f.maxLength=6;f.setAttribute('aria-label','BPM de '+(t.position?t.position+' ':'')+t.title);
+    const k=localBpmKey(r,t);
+    const track=t.position&&!duplicates.has(t.position)?'pos:'+t.position:'row:'+t.key+':'+t.title.slice(0,180);
+    if(accountBpms!==null){
+     f.value=accountBpms[track]??'';
+     if(t.bpm!==null)f.placeholder=String(t.bpm);
+    }else{try{f.value=localStorage.getItem(k)||'';}catch{}}
+    f.addEventListener('change',async()=>{
+     const val=f.value.trim(),bpm=bpmOf(val);const feedback=$('bpm-feedback');
+     if(val&&bpm===null){f.setAttribute('aria-invalid','true');feedback.textContent='Escribe un BPM entre 20 y 350.';return;}
+     f.removeAttribute('aria-invalid');
+     if(accountBpms!==null){
+      f.disabled=true;
+      feedback.textContent='Guardando…';
+      try{
+       const res=await fetch('/api/discogs/bpms/'+r.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({track,bpm:val?bpm:null})});
+       if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'No se pudo guardar el BPM.');
+       accountBpms[track]=val?bpm:null;
+       f.value=accountBpms[track]??'';
+       if(f.isConnected)feedback.textContent=val?'BPM guardado en tu cuenta.':'BPM eliminado de tu cuenta.';
+      }catch(err){
+       f.value=accountBpms[track]??'';
+       if(f.isConnected)feedback.textContent=err.message;
+      }finally{f.disabled=false;}
+      return;
+     }
+     try{if(val){localStorage.setItem(k,String(bpm));f.value=String(bpm);feedback.textContent='BPM guardado en este navegador.';}else{localStorage.removeItem(k);feedback.textContent='BPM eliminado.';}}
+     catch{feedback.textContent='Este navegador no permitió guardar el BPM.';}
+    });
+    f.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();f.blur();}});
+    tempo.append(f);
+    if(accountBpms!==null && accountBpms[track]==null){
+     let previous;
+     try{previous=bpmOf(localStorage.getItem(k));}catch{}
+     if(previous!=null){
+      const copy=el('button','btn','Usar '+previous+' BPM de este navegador');
+      copy.type='button';
+      copy.onclick=()=>{f.value=String(previous);f.dispatchEvent(new Event('change'));};
+      tempo.append(copy);
+     }
+    }
+   }
+   tr.append(el('td',null,t.position||'—'),name,el('td',null,t.duration||'—'),tempo);
+  }
+  list.append(tr);
+ }
+}
+function showRelease(r,body,accountBpms){
+ const arr=k=>Array.isArray(body[k])?body[k]:[];
+ const labels=arr('labels').map(l=>[str(l?.name),str(l?.catno,60)].filter(Boolean).join(' · ')).filter(Boolean).join(' / ');
+ const genre=[...new Set([...arr('genres'),...arr('styles')].map(v=>str(v,60)).filter(Boolean))].join(' / ');
+ const facts=[labels,str(body.country,60),genre].filter(Boolean);
+ $('detail-facts').textContent=facts.join(' · ');$('detail-facts').hidden=!facts.length;
+ const notes=str(body.notes,1400);$('detail-notes').textContent=notes;$('detail-notes').hidden=!notes;
+ const a=$('detail-link');a.hidden=false;a.href=itemUrl(r);a.textContent='Data provided by Discogs';
+ const tracks=trackRows(body.tracklist);
+ renderTrackTable(r,tracks,accountBpms);
+ statusDetail(tracks.length?'':'Esta edición no tiene un tracklist publicado en Discogs.');
+}
+async function loadRelease(r){
+ clearDetailRequest();const ctl=new AbortController();detailRequest=ctl;
+ $('detail-auth').hidden=true;statusDetail('Consultando la edición en Discogs…');
+ const timeout=setTimeout(()=>ctl.abort('timeout'),12000);
+ try{
+  const cached=releaseCache.get(r.id);
+
+  if(!oauth.connected){
+   statusDetail(oauth.configured?'Conecta tu cuenta de Discogs para consultar el tracklist de esta edición.':'Falta configurar la conexión con Discogs. Puedes probar las fichas en la muestra.');
+   $('detail-auth').hidden=!oauth.configured;return;
+  }
+  let body=cached?.data;
+  if(!cached||Date.now()-cached.time>=10*60*1000){
+   const res=await fetch('/api/discogs/release/'+r.id,{signal:ctl.signal,cache:'no-store'});
+   if(!res.ok)throw Error((await res.json()).error||'No se pudo consultar esta edición.');
+   body=await res.json();
+   if(activeDetail!==r||detailRequest!==ctl)return;
+   if(idOf(body?.id)!==r.id)throw Error('No pude verificar que la respuesta corresponda a esta edición.');
+   if(releaseCache.size>=30)releaseCache.delete(releaseCache.keys().next().value);
+   releaseCache.set(r.id,{time:Date.now(),data:body});
+  }
+  let accountBpms=null;
+  if(oauth.accountBpms){
+   const res=await fetch('/api/discogs/bpms/'+r.id,{signal:ctl.signal,cache:'no-store'});
+   const data=await res.json();
+   if(!res.ok)throw Error(data.error||'No se pudieron cargar tus BPM.');
+   accountBpms=data;
+  }
+  if(activeDetail===r&&detailRequest===ctl)showRelease(r,body,accountBpms);
+ }catch(err){
+  if(activeDetail===r&&detailRequest===ctl){
+   statusDetail(ctl.signal.reason==='timeout'?'Discogs tardó demasiado. Vuelve a abrir la ficha para reintentar.':err instanceof TypeError?'No se pudo conectar con Discogs desde este navegador.':err.message,true);
+  }
+ }finally{clearTimeout(timeout);if(detailRequest===ctl)detailRequest=null;}
+}
+function detail(r){
+ if(!r)return;
+ clearDetailRequest();activeDetail=r;
+ $('detail-kind').textContent=r.source==='demo'?'Ficha de muestra':'Ficha de edición';
+ $('detail-title').textContent=r.title;$('detail-art').replaceChildren(art(r));
+ $('detail-meta').textContent=[r.artist,r.year,r.label,r.format].filter(Boolean).join(' · ');
+ for(const id of ['detail-facts','detail-notes','detail-auth']){$(id).hidden=true;}
+ statusDetail('');renderTrackTable(r,[]);
+ const a=$('detail-link');const url=itemUrl(r);a.hidden=!url;
+ if(url){a.href=url;a.textContent=r.source==='api'?'Data provided by Discogs':'Ver edición en Discogs';}
+ if(!$('detail-dialog').open)$('detail-dialog').showModal();
+ if(r.source==='demo'){
+  const demo=demoTrackTemplates[Number(r.key.slice(5))]||[];
+  renderTrackTable(r,demo.map(([title,duration,bpm],i)=>({key:String(i),position:i===0?'A1':'B1',title,duration,bpm})));
+ }else if(r.id){loadRelease(r);}else{statusDetail('Esta fila del CSV no trae un release_id de Discogs. Sin ese dato no podemos buscar el tracklist de la edición.');}
+}
+$('detail-dialog').addEventListener('close',()=>{clearDetailRequest();activeDetail=null;});
+function setIndex(value,gridChange=false){
+ if(!filtered.length)return;
+ index=Math.max(0,Math.min(filtered.length-1,value));if(mode==='grid'&&!gridChange&&index>=limit){limit=Math.ceil((index+1)/48)*48;renderGrid();}
+ refresh();
+}
+function renderCards(){
+ const keep=new Set();
+ filtered.slice(Math.max(0,index-4),index+5).forEach((r,i)=>{
+  const j=i+Math.max(0,index-4);const d=j-index,ad=Math.abs(d);
+  if(ad>(mode==='shelf'?4:3))return;
+  keep.add(r.key);
+  let b=cards.get(r.key);
+  if(!b){b=el('button','card');b.type='button';b.tabIndex=-1;b.setAttribute('aria-label',r.title+' de '+r.artist);b.append(art(r));b.onclick=()=>{const k=filtered.indexOf(r);if(k>=0){setIndex(k);detail(r);}};cards.set(r.key,b);$('space').append(b);}
+  const width=$('space').clientWidth||600;const shelf=mode==='shelf',step=Math.min(width*.175,165);
+  const x=shelf?d*step:Math.abs(d)*6+d*11;
+  const y=shelf?ad*4:d<0?ad*25:-ad*23;
+  const props={x:x+'px',y:y+'px',s:Math.max(.52,1-ad*(shelf ? .108 : .092)),ry:(shelf?(d===0?0:-Math.sign(d)*55):d*-5)+'deg',rx:(shelf?0:d>=0?d*20:22)+'deg',rz:(shelf?0:d*3)+'deg',z:12-ad+(d<0?-.1:0),o:shelf?Math.max(.36,1-ad*.14):Math.max(.27,1-ad*.22)};
+  props.z=Math.floor(20-ad*2+(d>0?1:0));
+  for(const [key,val] of Object.entries(props))b.style.setProperty('--'+key,val);
+ });
+ for(const [key,node] of cards){if(!keep.has(key)){node.remove();cards.delete(key);}}
+}
+function renderGrid(){
+ $('grid').replaceChildren();const fragment=document.createDocumentFragment();
+ filtered.slice(0,limit).forEach((r,i)=>{const tile=el('button','tile');tile.type='button';tile.dataset.index=i;tile.setAttribute('aria-current',String(i===index));tile.append(art(r),el('strong',null,r.title),el('small',null,r.artist));tile.onclick=()=>{setIndex(i,true);detail(r);};fragment.append(tile);});
+ $('grid').append(fragment);$('more').hidden=mode!=='grid'||limit>=filtered.length;
+}
+function refresh(){
+ const r=filtered[index],n=filtered.length;
+ $('stage-index').textContent=n?String(index+1).padStart(2,'0')+' / '+n:'00 / 0';
+ $('range').max=String(Math.max(1,n));$('range').value=String(n?index+1:1);$('range').disabled=n<2;
+ $('prev').disabled=!n||index===0;$('next').disabled=!n||index>=n-1;$('details').disabled=!r;$('record-title').disabled=!r;
+ $('record-title').textContent=r?.title??'Sin resultados';$('record-meta').textContent=r?[r.artist,r.year,r.label,r.format].filter(Boolean).join(' · '):'Prueba otra búsqueda.';
+ credit($('record-credit'),r??{});
+ $('space').hidden=mode==='grid'&&n>0;$('grid').hidden=mode!=='grid'||!n;$('empty').hidden=!!n;
+ if(mode==='grid'){for(const b of $('grid').children)b.setAttribute('aria-current',String(Number(b.dataset.index)===index));}else renderCards();
+}
+function applyFilters(reset=true){
+ const query=normalized($('search').value).split(/\s+/).filter(Boolean);const sort=$('sort').value;
+ filtered=records.filter(r=>{const hay=normalized([r.title,r.artist,r.label,r.year,r.format].join(' '));return query.every(q=>hay.includes(q));});
+ if(sort==='artist'||sort==='title')filtered.sort((a,b)=>collator.compare(a[sort],b[sort]));
+ if(sort==='year')filtered.sort((a,b)=>(a.year||9999)-(b.year||9999));
+ if(reset){index=0;limit=48;}
+ const n=filtered.length;$('count').textContent=(n===records.length?n:n+' de '+records.length)+(n===1?' disco':' discos');
+ if(mode==='grid')renderGrid();else $('more').hidden=true;refresh();
+}
+function setMode(next){
+ mode=next;
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+ $('mode-label').textContent={shelf:'Cover Flow',crate:'Vista de cajón',grid:'Cuadrícula'}[mode];
+ $('hint').textContent=mode==='grid'?'Selecciona una portada para abrir la ficha del disco.':'Arrastra las portadas o usa ← y → para recorrer tus discos.';
+ if(mode==='grid'){limit=Math.max(48,Math.ceil((index+1)/48)*48);renderGrid();}else $('more').hidden=true;
+ refresh();
+}
+function setRecords(data,type,label,user,expiresAt=0){
+ clearTimeout(liveTimer);releaseCache.clear();liveUntil=expiresAt;
+ for(const b of cards.values())b.remove();cards.clear();
+ records=data;source=type;$('source').textContent=label;
+ if(type==='api'){
+  const a=el('a',null,'Data provided by Discogs');a.href=profileUrl(user);a.target='_blank';a.rel='noopener';$('source').append(' · ',a);
+  liveTimer=setTimeout(checkExpiry,Math.max(0,liveUntil-Date.now()));
+ }
+ $('search').value='';$('sort').value='source';applyFilters();
+}
+function setDemo(label='Una colección de muestra para explorar las vistas.'){setRecords(demoRows,'demo',label);}
+function checkExpiry(){
+ if(source==='api'&&Date.now()>=liveUntil){if($('detail-dialog').open)$('detail-dialog').close();$('detail-art').replaceChildren();setDemo('La consulta caducó. Vuelve a cargar tu colección para actualizarla.');}
+}
+function message(text,error=false){$('import-status').textContent=text;$('import-status').classList.toggle('error',error);}
+function abortRequest(){if(request){request.abort();request=null;}$('fetch-collection').disabled=false;}
+async function loadCollection(){
+ if(!oauth.connected)return;
+ abortRequest();const ctl=new AbortController();request=ctl;$('fetch-collection').disabled=true;
+ let partial=false;
+ const notice=$('connection-notice');
+ const progress=(txt,err=false)=>{message(txt,err);notice.textContent=txt;notice.hidden=!txt;notice.classList.toggle('error',err);};
+ try{
+  const raw=[];let page=1,pages=1;
+  while(page<=pages){
+   progress('Consultando tu colección de Discogs · página '+page+(pages>1?' de '+pages:'')+'…');
+   const res=await fetch('/api/discogs/collection?page='+page,{signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(15000)]),cache:'no-store'});
+   if(res.status===429&&raw.length){partial=true;break;}
+   const body=await res.json().catch(()=>({}));
+   if(res.status===401)await initOAuth();
+   if(!res.ok)throw Error(body.error||'Discogs no pudo cargar la colección.');
+   if(!Array.isArray(body.releases))throw Error('Discogs devolvió una respuesta inesperada.');
+   raw.push(...body.releases);pages=Math.max(1,Number(body.pagination?.pages)||1);page++;
+  }
+  if(request!==ctl)return;
+  setRecords(raw.map(mapRelease),'api','Discogs · '+oauth.username+(partial?' · carga parcial por límite de Discogs ('+raw.length+' discos). Vuelve a cargar más tarde.':''),oauth.username,oauth.expiresAt);
+  progress(raw.length?'':'Tu cuenta de Discogs está conectada, pero no tiene discos en la colección.');if($('import-dialog').open)$('import-dialog').close();
+ }catch(err){if(request===ctl)progress(err.name==='TimeoutError'?'Discogs tardó demasiado. Vuelve a intentarlo.':err.message,true);}
+ finally{if(request===ctl){request=null;$('fetch-collection').disabled=false;}}
+}
+async function initOAuth(){
+ const u=new URL(location.href),state=u.searchParams.get('discogs');
+ if(state){u.searchParams.delete('discogs');history.replaceState(null,'',u.pathname+u.search+u.hash);}
+ const notices={forbidden:'Esta cuenta de Discogs no tiene acceso a Takiwasi.',setup:'Falta configurar la aplicación en Discogs.',error:'No se pudo conectar con Discogs. Inténtalo otra vez.',denied:'No se autorizó la conexión con Discogs.',expired:'La autorización caducó. Vuelve a pulsar «Conectar con Discogs».',disconnected:'Cuenta de Discogs desconectada.'};
+ const notice=$('connection-notice');
+ if(notices[state]){notice.textContent=notices[state];notice.hidden=false;}
+ try{
+  const r=await fetch('/api/discogs/status',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+  if(!r.ok)throw Error();oauth=await r.json();
+  $('open-import').textContent=oauth.connected?oauth.username:'Cargar colección';
+  $('oauth-status').textContent=oauth.connected?'Conectado como '+oauth.username+'. Takiwasi solo lee tu colección.':oauth.configured?'Entra en Discogs, autoriza Takiwasi y vuelve a tu colección. No necesitas copiar un token.':'Conexión pendiente de activar. Mientras tanto puedes importar tu colección con un CSV.';
+  $('connect-form').hidden=!oauth.configured||oauth.connected;
+  $('connected-actions').hidden=!oauth.connected;
+  if(state==='connected'&&oauth.connected)loadCollection();
+ }catch{$('oauth-status').textContent='No se pudo comprobar la conexión. Puedes usar el CSV.';}
+}
+$('fetch-collection').onclick=loadCollection;
+$('csv').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;abortRequest();
+ try{if(file.size>12*1024*1024)throw Error('El CSV supera los 12 MB.');const result=parseCSV(await file.text());if(!$('import-dialog').open)return;setRecords(result,'csv','Colección importada desde un CSV · solo en esta pestaña.');$('connection-notice').hidden=true;$('import-dialog').close();}
+ catch(err){message(err.message,true);}finally{e.target.value='';}
+};
+$('open-import').onclick=()=>{message('');$('import-dialog').showModal();};
+$('demo').onclick=()=>{abortRequest();setDemo();$('connection-notice').hidden=true;$('import-dialog').close();};
+
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$('search').oninput=()=>applyFilters();$('sort').onchange=()=>applyFilters();
+$('record-title').onclick=$('details').onclick=()=>detail(filtered[index]);$('prev').onclick=()=>setIndex(index-1);$('next').onclick=()=>setIndex(index+1);
+$('range').oninput=()=>setIndex(Number($('range').value)-1);$('more').onclick=()=>{const old=limit;limit+=48;renderGrid();$('grid').children[old]?.focus();};
+$('space').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End'||e.key==='Enter'){e.preventDefault();if(e.key==='Enter')detail(filtered[index]);else setIndex(e.key==='Home'?0:e.key==='End'?filtered.length-1:index+(e.key==='ArrowLeft'?-1:1));}});
+let drag=null,blockedClick=0;
+$('space').addEventListener('pointerdown',e=>{if(e.button===0&&e.isPrimary)drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:index};});
+$('space').addEventListener('pointermove',e=>{
+ if(drag?.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.active&&Math.abs(dx)>13&&Math.abs(dx)>Math.abs(dy)){
+  drag.active=true;try{$('space').setPointerCapture(e.pointerId);}catch{}
+ }
+ if(drag.active){setIndex(drag.start-Math.round(dx/(mode==='crate'?52:85)));e.preventDefault();}
+});
+$('space').addEventListener('pointerup',()=>{if(drag?.active)blockedClick=Date.now()+260;drag=null;});
+$('space').addEventListener('pointercancel',()=>{drag=null;});
+$('space').addEventListener('click',e=>{if(Date.now()<blockedClick){e.preventDefault();e.stopPropagation();}},true);
+window.addEventListener('resize',()=>{if(mode!=='grid')renderCards();});
+window.addEventListener('focus',checkExpiry);document.addEventListener('visibilitychange',checkExpiry);
+applyFilters();initOAuth();
+
+</script></body></html>

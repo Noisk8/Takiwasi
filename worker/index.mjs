@@ -1,0 +1,196 @@
+
+const HOST='https://surco-estanteria-vinilos.springyhorse7.chatgpt.site';
+const API='https://api.discogs.com';
+const CALLBACK='/api/discogs/callback';
+const SESSION='__Host-surco-session';
+const REQUEST='__Host-surco-oauth';
+const UA='Takiwasi/1.2';
+const SECONDS=3600;
+const enc=new TextEncoder(),dec=new TextDecoder();
+const encode64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const decode64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const percent=s=>encodeURIComponent(String(s)).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+const validUser=s=>typeof s==='string'&&/^[a-z0-9_.-]{1,40}$/i.test(s);
+const validToken=s=>typeof s==='string'&&/^[a-z0-9_-]{1,256}$/i.test(s);
+const bodyText=(s,n=180)=>typeof s==='string'?s.slice(0,n):'';
+const take=(a,n)=>Array.isArray(a)?a.slice(0,n):[];
+const value=(a,n)=>take(a,n).map(x=>bodyText(x)).filter(Boolean);
+const sessionKey=env=>env.TAKIWASI_SESSION_KEY ?? env.SURCO_SESSION_KEY;
+const configured=e=>!!(e.DISCOGS_CONSUMER_KEY&&e.DISCOGS_CONSUMER_SECRET&&/^[a-z0-9_-]{43}$/i.test(sessionKey(e)??''));
+function allowed(env,username){
+ const names=env.DISCOGS_ALLOWED_USERS?.trim();
+ return !names || names.split(',').some(name=>name.trim().toLowerCase()===username.toLowerCase());
+}
+const paramsOf=req=>new URL(req.url).searchParams;
+function baseHeaders(){
+ return new Headers({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
+}
+function json(data,status=200){
+ const headers=baseHeaders();headers.set('Content-Type','application/json; charset=utf-8');
+ return new Response(JSON.stringify(data),{headers,status});
+}
+function redirect(dest,cookies=[]){
+ const headers=baseHeaders();headers.set('Location',dest);
+ for(const c of cookies)headers.append('Set-Cookie',c);
+ return new Response(null,{headers,status:303});
+}
+function cookie(name,value,age){return name+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax';}
+function readCookie(req,name){
+ const prefix=name+'=';
+ return (req.headers.get('cookie')??'').split(';').map(s=>s.trim()).find(s=>s.startsWith(prefix))?.slice(prefix.length)??'';
+}
+async function cookieKey(env){return crypto.subtle.importKey('raw',decode64(sessionKey(env)),{name:'AES-GCM'},false,['encrypt','decrypt']);}
+async function seal(env,name,data){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(name)},await cookieKey(env),enc.encode(JSON.stringify(data)));
+ return encode64(iv)+'.'+encode64(new Uint8Array(cipher));
+}
+async function unseal(env,req,name,user){
+ const raw=readCookie(req,name);
+ if(!raw||raw.length>3900||!/^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(raw))return null;
+ try{
+  const [iv,cipher]=raw.split('.').map(decode64);
+  const data=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(name)},await cookieKey(env),cipher)));
+  if(data.user!==user||!Number.isSafeInteger(data.exp)||Date.now()>=data.exp)return null;
+  return data;
+ }catch{return null;}
+}
+function author(env,oauth,secret){
+ const fields={oauth_consumer_key:env.DISCOGS_CONSUMER_KEY,oauth_signature_method:'PLAINTEXT',
+  oauth_timestamp:Math.floor(Date.now()/1000),oauth_nonce:encode64(crypto.getRandomValues(new Uint8Array(20))),oauth_version:'1.0',
+  ...oauth,oauth_signature:percent(env.DISCOGS_CONSUMER_SECRET)+'&'+percent(secret??'')};
+ return 'OAuth '+Object.entries(fields).map(([k,v])=>k+'="'+percent(v)+'"').join(', ');
+}
+function discogs(env,path,options={}){
+ const {method='GET',oauth={},secret=''}=options;
+ const headers={'User-Agent':UA,'Authorization':author(env,oauth,secret),'Accept':path.startsWith('/oauth/')?'*/*':'application/json'};
+ if(method==='POST')headers['Content-Type']='application/x-www-form-urlencoded';
+ return fetch(API+path,{method,headers,redirect:'error',cache:'no-store',...(method==='POST'?{body:''}:{}),signal:AbortSignal.timeout(11000)});
+}
+async function requestFields(response){
+ if(!response.ok)throw new Error('OAuth exchange failed');
+ const text=await response.text();
+ if(text.length>4096)throw new Error('Unexpected OAuth response');
+ return new URLSearchParams(text);
+}
+function projectRelease(d){
+ const names=(a)=>take(a,30).map(x=>({name:bodyText(x?.name)}));
+ function tracks(a,depth=0){
+  return depth>3?[]:take(a,500).filter(x=>x&&typeof x==='object').map(t=>({
+   type_:bodyText(t.type_,12),title:bodyText(t.title),position:bodyText(t.position,30),duration:bodyText(t.duration,16),artists:names(t.artists),
+   bpm:typeof t.bpm==='number'?t.bpm:bodyText(t.bpm,8),sub_tracks:tracks(t.sub_tracks,depth+1)
+  }));
+ }
+ return {id:d.id,country:bodyText(d.country,60),genres:value(d.genres,20),styles:value(d.styles,30),
+  labels:take(d.labels,30).map(x=>({name:bodyText(x?.name),catno:bodyText(x?.catno,60)})),
+  notes:bodyText(d.notes,1400),tracklist:tracks(d.tracklist)};
+}
+function projectCollection(d){
+ const names=a=>take(a,16).map(x=>({name:bodyText(x?.name)}));
+ return {pagination:{pages:Number(d.pagination?.pages)||1},releases:take(d.releases,100).map(x=>{
+  const b=x?.basic_information??{};
+  return {id:x?.id,basic_information:{id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
+ })};
+}
+export default {async fetch(req,env){
+ const url=new URL(req.url),path=url.pathname;
+ if(path==='/'&&(req.method==='GET'||req.method==='HEAD')){
+  const headers=baseHeaders();
+  // Same-origin form POSTs need their Origin for the CSRF check.
+  headers.set('Referrer-Policy','same-origin');
+  headers.set('content-type','text/html; charset=utf-8');headers.set('X-Frame-Options','SAMEORIGIN');
+  return new Response(req.method==='HEAD'?null:HTML,{headers});
+ }
+ if(!path.startsWith('/api/discogs/'))return json({error:'No encontrado.'},404);
+ // Standalone sessions authenticate through the sealed Discogs cookies.
+ const host=env.PUBLIC_ORIGIN || HOST;
+ const user=env.PUBLIC_ORIGIN ? 'discogs-oauth' : req.headers.get('oai-authenticated-user-id')??'';
+ if(!user)return json({error:'Abre el sitio desde tu cuenta de ChatGPT.'},401);
+ if(path==='/api/discogs/status'&&req.method==='GET'){
+  if(!configured(env))return json({configured:false,connected:false});
+  const s=await unseal(env,req,SESSION,user);
+  if(!s || !allowed(env,s.username))return json({configured:true,connected:false});
+  const status=json({configured:true,connected:true,username:s.username,expiresAt:s.exp,accountBpms:!!env.bpmStore});
+  // Sessions issued before account storage lack the immutable Discogs id.
+  if(env.bpmStore && !s.id){
+   try{
+    const response=await discogs(env,'/oauth/identity',{oauth:{oauth_token:s.access},secret:s.secret});
+    if(!response.ok)return json({error:'Vuelve a conectar Discogs para activar tus BPM.'},401);
+    const identity=await response.json();
+    if(identity.username!==s.username||!Number.isSafeInteger(identity.id)||identity.id<=0)return json({error:'Vuelve a conectar Discogs.'},401);
+    env.bpmStore.ensureAccount(identity.id,s.username);
+    const sealed=await seal(env,SESSION,{...s,id:identity.id});
+    status.headers.append('Set-Cookie',cookie(SESSION,sealed,Math.max(0,Math.floor((s.exp-Date.now())/1000))));
+   }catch{return json({error:'No se pudo verificar tu identidad en Discogs.'},503);}
+  }
+  return status;
+ }
+ if(url.origin!==host)return json({error:'Abre Takiwasi en su dirección publicada.'},400);
+ if(req.method==='POST'&&req.headers.get('origin')!==host)return json({error:'Solicitud de otro origen.'},403);
+ if(path==='/api/discogs/logout'&&req.method==='POST')return redirect('/?discogs=disconnected',[cookie(SESSION,'',0),cookie(REQUEST,'',0)]);
+ if(path==='/api/discogs/start'&&req.method==='POST'){
+  if(!configured(env))return redirect('/?discogs=setup');
+  try{
+   const f=await requestFields(await discogs(env,'/oauth/request_token',{oauth:{oauth_callback:host+CALLBACK}}));
+   const token=f.get('oauth_token'),secret=f.get('oauth_token_secret');
+   if(!validToken(token)||!validToken(secret)||f.get('oauth_callback_confirmed')!=='true')throw Error('Request not confirmed');
+   const sealed=await seal(env,REQUEST,{user,token,secret,exp:Date.now()+10*60*1000});
+   return redirect('https://www.discogs.com/oauth/authorize?oauth_token='+percent(token),[cookie(REQUEST,sealed,600)]);
+  }catch{return redirect('/?discogs=error',[cookie(REQUEST,'',0)]);}
+ }
+ if(path===CALLBACK&&req.method==='GET'){
+  const cleared=cookie(REQUEST,'',0);
+  if(!configured(env))return redirect('/?discogs=setup',[cleared]);
+  if(paramsOf(req).has('denied'))return redirect('/?discogs=denied',[cleared]);
+  const pending=await unseal(env,req,REQUEST,user);
+  const token=url.searchParams.get('oauth_token'),verifier=url.searchParams.get('oauth_verifier');
+  if(!pending||!validToken(token)||!validToken(verifier)||pending.token!==token)return redirect('/?discogs=expired',[cleared]);
+  try{
+   const f=await requestFields(await discogs(env,'/oauth/access_token',{method:'POST',oauth:{oauth_token:pending.token,oauth_verifier:verifier},secret:pending.secret}));
+   const access=f.get('oauth_token'),secret=f.get('oauth_token_secret');
+   if(!validToken(access)||!validToken(secret))throw Error('Invalid access token');
+   const identity=await discogs(env,'/oauth/identity',{oauth:{oauth_token:access},secret});
+   if(!identity.ok)throw Error('No identity');
+   const {username,id}=await identity.json();if(!validUser(username))throw Error('No username');
+   if(!allowed(env,username))return redirect('/?discogs=forbidden',[cleared,cookie(SESSION,'',0)]);
+   if(env.bpmStore){
+    if(!Number.isSafeInteger(id)||id<=0)throw Error('Invalid Discogs identity');
+    env.bpmStore.ensureAccount(id,username);
+   }
+   const sealed=await seal(env,SESSION,{user,access,secret,username,id:env.bpmStore?id:undefined,exp:Date.now()+SECONDS*1000});
+   return redirect('/?discogs=connected',[cleared,cookie(SESSION,sealed,SECONDS)]);
+  }catch{return redirect('/?discogs=error',[cleared]);}
+ }
+ const isCollection=path==='/api/discogs/collection';
+ const release=/^\/api\/discogs\/release\/([0-9]{1,12})$/.exec(path);
+ const bpms=/^\/api\/discogs\/bpms\/([1-9][0-9]{0,11})$/.exec(path);
+ const bpmRequest=env.bpmStore && bpms && ['GET','POST'].includes(req.method);
+ if(!bpmRequest && (req.method!=='GET'||(!isCollection&&!release)))return json({error:'No encontrado.'},404);
+ if(!configured(env))return json({error:'El acceso con Discogs aún no está configurado.'},503);
+ const s=await unseal(env,req,SESSION,user);
+ if(!s||!validUser(s.username)||!validToken(s.access)||!validToken(s.secret))return json({error:'Conecta tu cuenta de Discogs para continuar.'},401);
+ if(!allowed(env,s.username))return json({error:'Esta cuenta no tiene acceso a Takiwasi.'},403);
+ if(bpmRequest){
+  if(!Number.isSafeInteger(s.id)||s.id<=0)return json({error:'Desconecta y vuelve a conectar Discogs para activar tus BPM por cuenta.'},409);
+  const releaseId=bpms[1];
+  if(req.method==='GET')return json(env.bpmStore.list(s.id,releaseId));
+  if(req.headers.get('content-type')!=='application/json')return json({error:'Se requiere JSON.'},415);
+  const edit=await req.json().catch(()=>null);
+  if(!edit || typeof edit.track!=='string' || !edit.track.trim() || edit.track.length>256 ||
+     !(edit.bpm===null || (typeof edit.bpm==='number' && edit.bpm>=20 && edit.bpm<=350 &&
+       /^\d+(?:\.\d{1,2})?$/.test(String(edit.bpm)))))return json({error:'Pista o BPM inválido.'},400);
+  env.bpmStore.save(s.id,releaseId,edit.track,edit.bpm);
+  return json({saved:true});
+ }
+ const page=Number(url.searchParams.get('page')??1);
+ if(isCollection&&(!Number.isSafeInteger(page)||page<1))return json({error:'Página fuera de rango.'},400);
+ const upstream=isCollection?'/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page:'/releases/'+release[1];
+ try{
+  const response=await discogs(env,upstream,{oauth:{oauth_token:s.access},secret:s.secret});
+  const messages={401:'La autorización venció o fue revocada. Desconecta y vuelve a conectar Discogs.',403:'Discogs no autorizó esta consulta.',404:'Discogs no encontró ese recurso.',429:'Discogs limitó temporalmente las consultas. Intenta más tarde.'};
+  if(!response.ok)return json({error:messages[response.status]??'Discogs no pudo completar la consulta.'},messages[response.status]?response.status:502);
+  const d=await response.json();
+  if(isCollection&&!Array.isArray(d.releases))return json({error:'Respuesta inesperada de Discogs.'},502);
+  return json(isCollection?projectCollection(d):projectRelease(d));
+ }catch{return json({error:'No se pudo consultar Discogs. Intenta de nuevo.'},502);}
+}};
