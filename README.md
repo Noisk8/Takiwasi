@@ -1,5 +1,7 @@
 # Takiwasi
 
+<img width="1283" height="624" alt="imagen" src="https://github.com/user-attachments/assets/4cfd9cc2-76d0-478b-b572-ec042df8ceb3" />
+
 Estantería de vinilos con Cover Flow, Cajón, Cuadrícula, búsqueda, fichas por edición y anotaciones privadas de BPM por cuenta. Puedes importar un CSV o conectar tu cuenta con el botón **Conectar con Discogs**. La cuenta se identifica en Discogs. Takiwasi solo lee la colección de esa cuenta y las fichas de las ediciones.
 
 ## Desarrollo en Linux
