@@ -75,3 +75,20 @@ assert.deepEqual(savedRequest,{path:'/api/discogs/bpms/42',edit:{track:'pos:A1',
 assert.equal(notes['pos:A1'],128.5);
 assert.equal(values.size,0);
 console.log('Account BPM field loads and writes the release annotation.');
+
+const flipSource=script.slice(script.indexOf('async function flipSleeve'),script.indexOf('function renderCards'));
+const face={dataset:{},replaceChildren(img){this.img=img;}};
+const attrs=new Set();
+const card={isConnected:true,hasAttribute:k=>attrs.has(k),setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k),querySelector:()=>face};
+const flipUI={card,record:{id:'42',title:'Edición'},oauth:{connected:true},releaseCache:new Map(),coverUrl,idOf:String,AbortSignal,el:()=>({}),
+ fetch:async()=>Response.json({id:42,secondaryImage:'https://i.discogs.com/back.jpg'})};
+await runInNewContext(flipSource+';flipSleeve(card,record)',flipUI);
+assert.ok(attrs.has('data-back'));
+assert.equal(face.img.src,'https://i.discogs.com/back.jpg');
+await flipUI.flipSleeve(card,flipUI.record);
+assert.equal(attrs.has('data-back'),false);
+delete face.dataset.ready;
+flipUI.releaseCache.get('42').data.secondaryImage='';
+await flipUI.flipSleeve(card,flipUI.record);
+assert.match(face.textContent,/no tiene una contraportada/);
+console.log('Giro, imagen secundaria y edición sin imagen verificados.');

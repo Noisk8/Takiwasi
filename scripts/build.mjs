@@ -7,3 +7,6 @@ const worker=readFileSync('worker/index.mjs','utf8');
 mkdirSync('dist/server',{recursive:true});
 writeFileSync('dist/server/index.js','const HTML = '+JSON.stringify(html)+';\n'+'const ICON = '+JSON.stringify(icon)+';\nconst PREVIEW = '+JSON.stringify(preview)+';\n'+worker);
 
+// Netlify serves the app through a Function. Keep its publish directory separate from server code.
+mkdirSync('dist/public',{recursive:true});
+writeFileSync('dist/public/favicon.svg',icon);

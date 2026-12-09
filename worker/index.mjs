@@ -81,7 +81,10 @@ function projectRelease(d){
    bpm:typeof t.bpm==='number'?t.bpm:bodyText(t.bpm,8),sub_tracks:tracks(t.sub_tracks,depth+1)
   }));
  }
- return {id:d.id,country:bodyText(d.country,60),genres:value(d.genres,20),styles:value(d.styles,30),
+ const images=take(d.images,100);
+ const front=images.find(image=>image?.type==='primary');
+ const secondary=images.find(image=>image?.type==='secondary' && image.uri && image.uri!==front?.uri);
+ return {id:d.id,secondaryImage:bodyText(secondary?.uri,2000),country:bodyText(d.country,60),genres:value(d.genres,20),styles:value(d.styles,30),
   labels:take(d.labels,30).map(x=>({name:bodyText(x?.name),catno:bodyText(x?.catno,60)})),
   notes:bodyText(d.notes,1400),tracklist:tracks(d.tracklist)};
 }
@@ -140,7 +143,7 @@ export default {async fetch(req,env){
     if(!response.ok)return json({error:'Vuelve a conectar Discogs para activar tus BPM.'},401);
     const identity=await response.json();
     if(identity.username!==s.username||!Number.isSafeInteger(identity.id)||identity.id<=0)return json({error:'Vuelve a conectar Discogs.'},401);
-    env.bpmStore.ensureAccount(identity.id,s.username);
+    await env.bpmStore.ensureAccount(identity.id,s.username);
     const sealed=await seal(env,SESSION,{...s,id:identity.id});
     status.headers.append('Set-Cookie',cookie(SESSION,sealed,Math.max(0,Math.floor((s.exp-Date.now())/1000))));
    }catch{return json({error:'No se pudo verificar tu identidad en Discogs.'},503);}
@@ -177,7 +180,7 @@ export default {async fetch(req,env){
    if(!allowed(env,username))return redirect('/?discogs=forbidden',[cleared,cookie(SESSION,'',0)]);
    if(env.bpmStore){
     if(!Number.isSafeInteger(id)||id<=0)throw Error('Invalid Discogs identity');
-    env.bpmStore.ensureAccount(id,username);
+    await env.bpmStore.ensureAccount(id,username);
    }
    const sealed=await seal(env,SESSION,{user,access,secret,username,id:env.bpmStore?id:undefined,exp:Date.now()+SECONDS*1000});
    return redirect('/?discogs=connected',[cleared,cookie(SESSION,sealed,SECONDS)]);
@@ -195,13 +198,13 @@ export default {async fetch(req,env){
  if(bpmRequest){
   if(!Number.isSafeInteger(s.id)||s.id<=0)return json({error:'Desconecta y vuelve a conectar Discogs para activar tus BPM por cuenta.'},409);
   const releaseId=bpms[1];
-  if(req.method==='GET')return json(env.bpmStore.list(s.id,releaseId));
+  if(req.method==='GET')return json(await env.bpmStore.list(s.id,releaseId));
   if(req.headers.get('content-type')!=='application/json')return json({error:'Se requiere JSON.'},415);
   const edit=await req.json().catch(()=>null);
   if(!edit || typeof edit.track!=='string' || !edit.track.trim() || edit.track.length>256 ||
      !(edit.bpm===null || (typeof edit.bpm==='number' && edit.bpm>=20 && edit.bpm<=350 &&
        /^\d+(?:\.\d{1,2})?$/.test(String(edit.bpm)))))return json({error:'Pista o BPM inválido.'},400);
-  env.bpmStore.save(s.id,releaseId,edit.track,edit.bpm);
+  await env.bpmStore.save(s.id,releaseId,edit.track,edit.bpm);
   return json({saved:true});
  }
  const page=Number(url.searchParams.get('page')??1);

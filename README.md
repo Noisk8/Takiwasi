@@ -15,3 +15,15 @@ npm start
 Abre http://localhost:3000. El comando de inicio compila la interfaz y carga el archivo local .env si existe. La muestra y el CSV funcionan sin credenciales.
 
 Consulta [DESARROLLO.md](DESARROLLO.md) para configurar los secretos, registrar el callback del entorno que vas a probar y desplegar con Coolify.
+
+## Desplegar en Netlify
+
+Importa el repositorio en Netlify con la rama main y el directorio base en la raíz. El archivo netlify.toml configura el build, las funciones y la carpeta pública. En las variables de entorno de **Functions**, contexto **Production**, define:
+
+- PUBLIC_ORIGIN con el dominio definitivo HTTPS, sin barra final, por ejemplo https://mi-takiwasi.netlify.app.
+- DISCOGS_CONSUMER_KEY, DISCOGS_CONSUMER_SECRET y TAKIWASI_SESSION_KEY con los valores de tu aplicación y tu clave de sesión existente (también se admite SURCO_SESSION_KEY).
+- DISCOGS_ALLOWED_USERS si quieres restringir las cuentas autorizadas.
+
+En Discogs registra el callback exacto de ese origen más /api/discogs/callback. Despliega después de configurar las variables. Abre /api/discogs/status en el dominio elegido, comprueba que configured sea true y prueba la conexión y el guardado de un BPM. Los dominios alternativos y las URL de preview reciben 404 cuando difieren de PUBLIC_ORIGIN.
+
+Netlify usa un almacén privado de Netlify Blobs del proyecto, compartido entre despliegues del mismo sitio. El servidor local y Coolify siguen usando SQLite. Los BPM existentes en SQLite requieren una migración aparte para aparecer en Netlify. [Documentación de Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/)
