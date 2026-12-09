@@ -23,12 +23,16 @@ createServer(async (incoming, outgoing) => {
       if (incoming.headers[name]) headers.set(name, incoming.headers[name]);
     }
     let body;
-    if (incoming.method === 'POST' && incoming.url.startsWith('/api/discogs/bpms/')) {
+    const isJson = ['POST', 'PUT'].includes(incoming.method) &&
+      incoming.url.startsWith('/api/discogs/') &&
+      String(incoming.headers['content-type'] ?? '').startsWith('application/json');
+    if (isJson) {
+      const limit = incoming.url.startsWith('/api/discogs/bpms/') ? 2048 : 262144;
       const chunks = [];
       let size = 0;
       for await (const chunk of incoming) {
         size += chunk.length;
-        if (size > 2048) {
+        if (size > limit) {
           outgoing.writeHead(413).end();
           return;
         }

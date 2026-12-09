@@ -69,6 +69,34 @@ h1.logo{margin:0}
 .loader-sub{margin:0;font-size:.9rem;color:var(--muted);min-height:1.3em}
 @keyframes vinyl-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.loader-disc{animation:none}}
+.account-actions{display:flex;gap:6px;flex-wrap:wrap}
+.wide-dialog{width:min(96vw,940px)}
+.panel-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.panel-controls input[type=search]{flex:1;min-width:min(100%,180px)}
+.panel-controls input[type=number]{width:82px;min-height:44px;background:#172422;border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:8px 10px}
+.panel-controls label{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:.9rem}
+.mibpm-table td:first-child{white-space:normal}
+.mibpm-table .edition-link{border:0;background:none;color:var(--acid);padding:0;text-align:left;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.track-links{display:block;margin-top:3px;font-size:.78rem}
+.track-links a{margin-right:8px}
+.track-add{border:0;background:none;color:var(--acid);padding:0;font-size:.78rem;text-decoration:underline;text-underline-offset:3px;min-height:0;display:block;margin-top:2px}
+.detail-press{font-size:.85rem;color:var(--muted);white-space:pre-wrap}
+.detail-videos{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.video-list{display:grid;gap:6px}
+.playlist-tracks{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.playlist-tracks li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.playlist-tracks small{color:var(--muted)}
+.playlist-tracks .ord{display:flex;gap:4px;flex-wrap:wrap}
+.playlist-tracks .ord button{min-height:34px;padding:2px 8px}
+.wishlist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;margin-top:12px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+.month-list{display:grid;gap:6px;margin:12px 0;padding:0;list-style:none}
+.month-list li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
+.press-results{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.press-results li{border-bottom:1px solid var(--line);padding-bottom:8px}
+.press-results button{border:0;background:none;color:var(--acid);padding:0;text-align:left;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.press-results small{color:var(--muted);display:block;margin-top:2px}
+@media(max-width:580px){.account-actions{width:100%}.account-actions .btn{flex:1}}
 </style></head>
 <body>
 <header><h1 class="logo"><span class="logo-dot" aria-hidden="true"></span>Takiwasi</h1><button class="btn primary" id="open-import">Cargar colección</button></header>
@@ -93,6 +121,13 @@ h1.logo{margin:0}
 <div class="seg" role="group" aria-label="Vista"><button data-mode="shelf" aria-pressed="true">Estantería</button><button data-mode="crate" aria-pressed="false">Cajón</button><button data-mode="grid" aria-pressed="false">Cuadrícula</button></div>
 <label class="sr" for="search">Buscar discos</label><input type="search" id="search" placeholder="Buscar artista, disco o sello">
 <label class="sr" for="sort">Ordenar discos</label><select id="sort"><option value="source">Orden original</option><option value="artist">Artista A–Z</option><option value="title">Título A–Z</option><option value="year">Año ascendente</option></select>
+<div class="account-actions" id="account-actions" hidden>
+<button class="btn" type="button" id="open-mibpm">Mi BPM</button>
+<button class="btn" type="button" id="open-playlists">Listas</button>
+<button class="btn" type="button" id="open-wishlist">Wishlist</button>
+<button class="btn" type="button" id="open-summary">Altas por mes</button>
+<button class="btn" type="button" id="open-press">Prensados</button>
+</div>
 </div>
 <details id="filters"><summary>Filtros de colección</summary><div id="filter-fields"></div></details>
 <div class="stage">
@@ -119,14 +154,75 @@ h1.logo{margin:0}
 
 <dialog id="detail-dialog" class="dialog detail-dialog" aria-labelledby="detail-title">
 <div class="dialog-head"><div><div id="detail-kind" class="label">Ficha de edición</div><h2 id="detail-title"></h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
-<div class="detail-hero"><div id="detail-art" class="detail-art"></div><div><p class="detail-meta" id="detail-meta"></p><p class="detail-facts" id="detail-facts" hidden></p><a class="detail-credit" id="detail-link" target="_blank" rel="noopener" hidden></a></div></div>
+<div class="detail-hero"><div id="detail-art" class="detail-art"></div><div><p class="detail-meta" id="detail-meta"></p><p class="detail-facts" id="detail-facts" hidden></p><p class="detail-press" id="detail-press" hidden></p><a class="detail-credit" id="detail-link" target="_blank" rel="noopener" hidden></a></div></div>
 <div class="detail-tracks"><h3>Tracklist</h3><p id="track-help" class="track-help" hidden>Si Discogs no indica el BPM, puedes anotarlo aquí. Se guarda solo en este navegador.</p>
 <p id="detail-status" class="detail-status" role="status" hidden></p>
 <form id="detail-auth" action="/api/discogs/start" method="post" hidden><button class="btn primary" type="submit">Conectar con Discogs</button></form>
 <table id="detail-table" class="track-table" hidden><thead><tr><th scope="col">Pos.</th><th scope="col">Pista</th><th scope="col">Dur.</th><th scope="col">BPM</th></tr></thead><tbody id="detail-rows"></tbody></table>
 <p id="bpm-feedback" class="bpm-feedback" role="status"></p>
+<div id="detail-videos" class="detail-videos" hidden><h3>Escucha</h3><p class="track-help">Videos publicados por Discogs para esta edición.</p><div id="detail-video-links" class="video-list"></div></div>
 <p id="detail-notes" class="record-note" hidden></p>
 </div></dialog>
+<dialog id="mibpm-dialog" class="dialog wide-dialog" aria-labelledby="mibpm-title">
+<div class="dialog-head"><div><div class="label">Mi cuenta</div><h2 id="mibpm-title">Mi BPM</h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
+<p class="track-help">Pistas con BPM anotados en tu cuenta. Pulsa una edición para abrir su ficha.</p>
+<p id="mibpm-status" class="detail-status" role="status"></p>
+<div class="panel-controls">
+<label class="sr" for="mibpm-search">Buscar en mis BPM</label>
+<input type="search" id="mibpm-search" placeholder="Buscar pista, artista o edición">
+<label>Desde <input type="number" id="mibpm-min" min="20" max="350" step="1" placeholder="20"></label>
+<label>Hasta <input type="number" id="mibpm-max" min="20" max="350" step="1" placeholder="350"></label>
+<label class="sr" for="mibpm-sort">Ordenar</label>
+<select id="mibpm-sort"><option value="bpm-asc">BPM ascendente</option><option value="bpm-desc">BPM descendente</option><option value="track">Pista A–Z</option><option value="artist">Artista A–Z</option></select>
+<button class="btn" id="mibpm-export" type="button">Exportar CSV</button>
+</div>
+<table id="mibpm-table" class="track-table mibpm-table" hidden><thead><tr><th scope="col">Edición</th><th scope="col">Artista</th><th scope="col">Pista</th><th scope="col">Pos.</th><th scope="col">BPM</th></tr></thead><tbody id="mibpm-rows"></tbody></table>
+</dialog>
+
+<dialog id="playlists-dialog" class="dialog wide-dialog" aria-labelledby="playlists-title">
+<div class="dialog-head"><div><div class="label">Mi cuenta</div><h2 id="playlists-title">Listas privadas</h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
+<p class="track-help">Agrupa pistas exactas de tu colección. Los cambios se guardan en tu cuenta, no en Discogs.</p>
+<p id="playlist-status" class="detail-status" role="status"></p>
+<div class="panel-controls">
+<label class="sr" for="playlist-select">Lista</label>
+<select id="playlist-select"></select>
+<label class="sr" for="playlist-name">Nombre de la lista</label>
+<input type="text" id="playlist-name" maxlength="80" placeholder="Nombre de la lista">
+<button class="btn" id="playlist-create" type="button">Crear</button>
+<button class="btn" id="playlist-rename" type="button">Renombrar</button>
+<button class="btn" id="playlist-delete" type="button">Borrar</button>
+<button class="btn primary" id="playlist-add" type="button" hidden>Añadir pista</button>
+</div>
+<ul id="playlist-tracks" class="playlist-tracks"></ul>
+</dialog>
+
+<dialog id="wishlist-dialog" class="dialog wide-dialog" aria-labelledby="wishlist-title">
+<div class="dialog-head"><div><div class="label">Discogs</div><h2 id="wishlist-title">Lista de deseos</h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
+<p id="wishlist-status" class="detail-status" role="status"></p>
+<div id="wishlist-grid" class="wishlist-grid"></div>
+<div class="pager"><button class="btn" id="wishlist-prev" type="button">‹ Anterior</button><span id="wishlist-page" class="count"></span><button class="btn" id="wishlist-next" type="button">Siguiente ›</button></div>
+</dialog>
+
+<dialog id="summary-dialog" class="dialog" aria-labelledby="summary-title">
+<div class="dialog-head"><div><div class="label">Mi colección</div><h2 id="summary-title">Altas por mes</h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
+<p class="track-help" id="summary-status">Discos añadidos a tu colección según la fecha que informa Discogs.</p>
+<ul id="summary-list" class="month-list"></ul>
+</dialog>
+
+<dialog id="press-dialog" class="dialog wide-dialog" aria-labelledby="press-title">
+<div class="dialog-head"><div><div class="label">Discogs</div><h2 id="press-title">Buscar prensados</h2></div><button class="btn" type="button" data-close>Cerrar</button></div>
+<p class="track-help">Busca por número de catálogo, código de barras o matriz/runout. Se consulta Discogs bajo demanda y se muestran candidatas, sin elegir una automáticamente.</p>
+<div class="panel-controls">
+<label class="sr" for="press-type">Tipo de dato</label>
+<select id="press-type"><option value="catno">N.º de catálogo</option><option value="barcode">Código de barras</option><option value="runout">Matriz / runout</option></select>
+<label class="sr" for="press-query">Dato del prensado</label>
+<input type="search" id="press-query" placeholder="Escribe el dato del prensado">
+<button class="btn primary" id="press-search" type="button">Buscar</button>
+</div>
+<p id="press-status" class="detail-status" role="status"></p>
+<ul id="press-results" class="press-results"></ul>
+</dialog>
+
 <script>
 
 'use strict';
@@ -179,11 +275,23 @@ function trackRows(raw,depth=0,prefix=''){
   return title?[{key,position,title,duration:str(t.duration,16),artist,bpm:bpmOf(t.bpm)}]:[];
  }).slice(0,1000);
 }
-const idOf=s=>/^\d{1,12}$/.test(String(s))?String(s):'';
-const itemUrl=r=>r.id?'https://www.discogs.com/release/'+r.id:'';
+function csvCell(value){
+ let s=String(value??'').replace(/\r?\n/g,' ').trim();
+ if(/^[=+\-@\t]/.test(s))s="'"+s;
+ return /[",;\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+function bpmCsv(rows){
+ const lines=[['Edición','Artista','Pista','Posición','BPM']];
+ for(const row of rows)lines.push([row.edition,row.artist,row.track,row.position,row.bpm]);
+ return lines.map(cells=>cells.map(csvCell).join(',')).join('\r\n');
+}
+const idOf=s=>/^\d{1,12}$/.test(String(s))?String(s):'';const itemUrl=r=>r.id?'https://www.discogs.com/release/'+r.id:'';
 const profileUrl=u=>'https://www.discogs.com/user/'+encodeURIComponent(u)+'/collection';
 function coverUrl(value){
  try{const u=new URL(value);return u.protocol==='https:'&&['i.discogs.com','img.discogs.com'].includes(u.hostname)&&!u.username&&!u.password&&!u.port?u.href:'';}catch{return '';}
+}
+function listenUrl(value){
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
 function parseCSV(text){
  text=text.replace(/^\uFEFF/,''); const first=text.split(/\r?\n/,1)[0];
@@ -201,9 +309,9 @@ function parseCSV(text){
  row.push(field);if(row.some(v=>v.trim()))rows.push(row);
  const keys=(rows.shift()??[]).map(x=>normalized(x).replace(/[\s_-]/g,''));
  const col=(...names)=>names.map(n=>keys.indexOf(n)).find(j=>j>=0)??-1;
- const pos={title:col('title','titulo','release'),artist:col('artist','artista'),label:col('label','sello'),year:col('released','releaseyear','year','ano'),format:col('format','formato'),folder:col('collectionfolder','folder','carpeta'),genres:col('genres','genre','genero','generos'),styles:col('styles','style','estilo','estilos'),rating:col('rating','collectionrating','valoracion'),id:col('releaseid','id')};
+ const pos={title:col('title','titulo','release'),artist:col('artist','artista'),label:col('label','sello'),year:col('released','releaseyear','year','ano'),format:col('format','formato'),folder:col('collectionfolder','folder','carpeta'),genres:col('genres','genre','genero','generos'),styles:col('styles','style','estilo','estilos'),rating:col('rating','collectionrating','valoracion'),id:col('releaseid','id'),catno:col('catalog#','catno','catalognumber','numerodecatalogo'),added:col('dateadded','added','fechadealta')};
  if(pos.title<0)throw Error('No encontré la columna Title. Usa un CSV de colección de Discogs.');
- const result=rows.map((r,i)=>({key:'csv-'+i,source:'csv',folder:str(r[pos.folder]),rating:ratingOf(r[pos.rating]),genres:csvList(r[pos.genres]),styles:csvList(r[pos.styles]),formats:csvList(r[pos.format]),title:str(r[pos.title]),artist:str(r[pos.artist])||'Artista sin registrar',label:str(r[pos.label]),year:yearOf(r[pos.year]),format:str(r[pos.format]),id:idOf(r[pos.id])})).filter(r=>r.title);
+ const result=rows.map((r,i)=>({key:'csv-'+i,source:'csv',folder:str(r[pos.folder]),rating:ratingOf(r[pos.rating]),genres:csvList(r[pos.genres]),styles:csvList(r[pos.styles]),formats:csvList(r[pos.format]),title:str(r[pos.title]),artist:str(r[pos.artist])||'Artista sin registrar',label:str(r[pos.label]),year:yearOf(r[pos.year]),format:str(r[pos.format]),id:idOf(r[pos.id]),catno:str(r[pos.catno],120),addedAt:str(r[pos.added],32)})).filter(r=>r.title);
  if(!result.length)throw Error('El CSV no contiene discos.');
  return result;
 }
@@ -212,7 +320,7 @@ function ratingOf(n){return /^[1-5]$/.test(String(n))?String(n)+' ★':'';}
 function mapRelease(row,i,folders=new Map()){
  const b=row?.basic_information??{};
  const values=(array,selector)=>Array.isArray(array)?array.map(selector).filter(Boolean).join(', ').slice(0,180):'';
- return {key:'api-'+i,source:'api',folder:row.folder_id?(folders.get(row.folder_id)||'Carpeta '+row.folder_id):'',rating:ratingOf(row.rating),genres:b.genres,styles:b.styles,artists:b.artists?.map(x=>x.name),labels:b.labels?.map(x=>x.name),formats:b.formats?.map(x=>x.name),id:idOf(b.id??row?.id),title:str(b.title)||'Sin título',artist:values(b.artists,a=>str(a?.name))||'Artista sin registrar',label:values(b.labels,a=>str(a?.name)),year:yearOf(b.year),format:values(b.formats,a=>str(a?.name)),cover:coverUrl(b.cover_image)||coverUrl(b.thumb)};
+ return {key:'api-'+i,source:'api',folder:row.folder_id?(folders.get(row.folder_id)||'Carpeta '+row.folder_id):'',rating:ratingOf(row.rating),genres:b.genres,styles:b.styles,artists:b.artists?.map(x=>x.name),labels:b.labels?.map(x=>x.name),formats:b.formats?.map(x=>x.name),id:idOf(b.id??row?.id),title:str(b.title)||'Sin título',artist:values(b.artists,a=>str(a?.name))||'Artista sin registrar',label:values(b.labels,a=>str(a?.name)),year:yearOf(b.year),format:values(b.formats,a=>str(a?.name)),cover:coverUrl(b.cover_image)||coverUrl(b.thumb),catno:values(b.labels,a=>str(a?.catno,60)),addedAt:str(row.date_added,32)};
 }
 function el(tag,cls,value){
  const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=value;return node;
@@ -234,6 +342,17 @@ let activeDetail=null,detailRequest=null,oauth={configured:false,connected:false
 function clearDetailRequest(){if(detailRequest){detailRequest.abort();detailRequest=null;}}
 function statusDetail(text,error=false){const p=$('detail-status');p.textContent=text;p.hidden=!text;p.classList.toggle('error',error);}
 function localBpmKey(r,t){return 'surco.bpm.v1.'+(r.id?'release:'+r.id:r.key)+':'+(t.position||t.key)+':'+t.key;}
+function trackSearchLinks(artist,title){
+ const wrap=el('span','track-links');
+ const query=[artist,title].filter(Boolean).join(' ');
+ const pairs=[['Buscar en YouTube','https://www.youtube.com/results?search_query='],['Buscar en Bandcamp','https://bandcamp.com/search?q=']];
+ for(const [label,base] of pairs){
+  const a=el('a',null,label);a.href=base+encodeURIComponent(query);a.target='_blank';a.rel='noopener noreferrer';
+  a.title=label+': búsqueda, no una coincidencia verificada';
+  wrap.append(a);
+ }
+ return wrap;
+}
 function renderTrackTable(r,tracks,accountBpms=null){
  const positions=new Set(),duplicates=new Set();
  for(const track of tracks){
@@ -249,6 +368,7 @@ function renderTrackTable(r,tracks,accountBpms=null){
   if(t.heading){const c=el('td',null,t.title);c.colSpan=4;tr.append(c);}
   else{
    const name=el('td',null,t.title);if(t.artist)name.append(el('span','track-artist',t.artist));
+   name.append(trackSearchLinks(t.artist||r.artist,t.title));
    const tempo=el('td');
    if(t.bpm!==null && accountBpms===null){tempo.textContent=new Intl.NumberFormat('es',{maximumFractionDigits:2}).format(t.bpm);tempo.title=r.source==='demo'?'BPM de ejemplo':'BPM de la fuente';}
    else{
@@ -267,7 +387,7 @@ function renderTrackTable(r,tracks,accountBpms=null){
       f.disabled=true;
       feedback.textContent='Guardando…';
       try{
-       const res=await fetch('/api/discogs/bpms/'+r.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({track,bpm:val?bpm:null})});
+       const res=await fetch('/api/discogs/bpms/'+r.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({track,bpm:val?bpm:null,title:t.title,artist:t.artist||r.artist,position:t.position||''})});
        if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'No se pudo guardar el BPM.');
        accountBpms[track]=val?bpm:null;
        f.value=accountBpms[track]??'';
@@ -293,6 +413,13 @@ function renderTrackTable(r,tracks,accountBpms=null){
       tempo.append(copy);
      }
     }
+    let connected=false;try{connected=oauth.connected===true;}catch{}
+    if(connected && r.id){
+     const add=el('button','track-add','Añadir a lista');
+     add.type='button';
+     add.onclick=()=>openPlaylists({release:r.id,track,title:t.title,artist:t.artist||r.artist||'',position:t.position||''});
+     name.append(add);
+    }
    }
    tr.append(el('td',null,t.position||'—'),name,el('td',null,t.duration||'—'),tempo);
   }
@@ -305,6 +432,13 @@ function showRelease(r,body,accountBpms){
  const genre=[...new Set([...arr('genres'),...arr('styles')].map(v=>str(v,60)).filter(Boolean))].join(' / ');
  const facts=[labels,str(body.country,60),genre].filter(Boolean);
  $('detail-facts').textContent=facts.join(' · ');$('detail-facts').hidden=!facts.length;
+ const barcodes=(Array.isArray(body.barcodes)?body.barcodes:[]).map(v=>str(v,140)).filter(Boolean);
+ const runouts=(Array.isArray(body.runouts)?body.runouts:[]).map(v=>str(v,140)).filter(Boolean);
+ const press=[...barcodes.map(v=>'Código de barras: '+v),...runouts.map(v=>'Matriz/runout: '+v)];
+ $('detail-press').textContent=press.join(' · ');$('detail-press').hidden=!press.length;
+ const videos=(Array.isArray(body.videos)?body.videos:[]).map(v=>({uri:listenUrl(v?.uri),title:str(v?.title,180)})).filter(v=>v.uri);
+ const videoBox=$('detail-videos'),videoLinks=$('detail-video-links');videoLinks.replaceChildren();videoBox.hidden=!videos.length;
+ for(const video of videos){const link=el('a',null,video.title||'Video en Discogs');link.href=video.uri;link.target='_blank';link.rel='noopener noreferrer';videoLinks.append(link);}
  const notes=str(body.notes,1400);$('detail-notes').textContent=notes;$('detail-notes').hidden=!notes;
  const a=$('detail-link');a.hidden=false;a.href=itemUrl(r);a.textContent='Ver edición en Discogs';
  const tracks=trackRows(body.tracklist);
@@ -352,7 +486,8 @@ function detail(r){
  $('detail-kind').textContent=r.source==='demo'?'Ficha de muestra':'Ficha de edición';
  $('detail-title').textContent=r.title;$('detail-art').replaceChildren(art(r));
  $('detail-meta').textContent=[r.artist,r.year,r.label,r.format].filter(Boolean).join(' · ');
- for(const id of ['detail-facts','detail-notes','detail-auth']){$(id).hidden=true;}
+ for(const id of ['detail-facts','detail-press','detail-notes','detail-auth','detail-videos']){$(id).hidden=true;}
+ $('detail-video-links').replaceChildren();
  statusDetail('');renderTrackTable(r,[]);
  const a=$('detail-link');const url=itemUrl(r);a.hidden=!url;
  if(url){a.href=url;a.textContent='Ver edición en Discogs';}
@@ -461,7 +596,7 @@ function applyFilters(reset=true){
  const choices=Array.from(filterControls,([key,select])=>[key,select.value]).filter(([,value])=>value);
  $('filters').querySelector('summary').textContent='Filtros de colección'+(choices.length?' ('+choices.length+')':'');
  const query=normalized($('search').value).split(/\s+/).filter(Boolean);const sort=$('sort').value;
- filtered=records.filter(r=>{const hay=normalized([r.title,r.artist,r.label,r.year,r.format].join(' '));return query.every(q=>hay.includes(q))&&matchesFacets(r,choices);});
+ filtered=records.filter(r=>{const hay=normalized([r.title,r.artist,r.label,r.year,r.format,r.catno].join(' '));return query.every(q=>hay.includes(q))&&matchesFacets(r,choices);});
  if(sort==='artist'||sort==='title')filtered.sort((a,b)=>collator.compare(a[sort],b[sort]));
  if(sort==='year')filtered.sort((a,b)=>(a.year||9999)-(b.year||9999));
  if(reset){index=0;limit=48;}else index=Math.min(index,Math.max(0,filtered.length-1));
@@ -541,9 +676,236 @@ async function initOAuth(){
   $('oauth-status').textContent=oauth.connected?'Conectado como '+oauth.username+'. Takiwasi solo lee tu colección.':oauth.configured?'Entra en Discogs, autoriza Takiwasi y vuelve a tu colección. No necesitas copiar un token.':'Conexión pendiente de activar. Mientras tanto puedes importar tu colección con un CSV.';
   $('connect-form').hidden=!oauth.configured||oauth.connected;
   $('connected-actions').hidden=!oauth.connected;
+  refreshAccountActions();
   if(oauth.connected&&!autoLoaded){autoLoaded=true;loadCollection();}
  }catch{$('oauth-status').textContent='No se pudo comprobar la conexión. Puedes usar el CSV.';}
 }
+let bpmEntries=[], bpmView=[], playlists=[], playlistId='', pendingTrack=null, wishlistPage=1, wishlistPages=1;
+
+async function apiJson(path,options={}){
+ const res=await fetch(path,{cache:'no-store',...options});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw Error(data.error||'No se pudo completar la solicitud.');
+ return data;
+}
+function downloadText(name,text){
+ const blob=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function findRecord(release){return records.find(r=>r.id===release)||null;}
+function entryView(entry){
+ const record=findRecord(entry.release);
+ const cached=releaseCache.get(entry.release)?.data;
+ let position=entry.position||'';
+ if(!position&&entry.track.startsWith('pos:'))position=entry.track.slice(4);
+ let title=entry.title||'';
+ if(!title&&cached){
+  const match=trackRows(cached.tracklist).find(t=>!t.heading&&((position&&t.position===position)||('pos:'+t.position)===entry.track));
+  if(match)title=match.title;
+ }
+ return {release:entry.release,record,edition:record?.title||('Edición '+entry.release),artist:entry.artist||record?.artist||'',track:title||(position?'Posición '+position:entry.track),position,bpm:entry.bpm};
+}
+function filteredBpm(){
+ const q=normalized($('mibpm-search').value);
+ const loText=$('mibpm-min').value.trim(),hiText=$('mibpm-max').value.trim();
+ const lo=Number(loText),hi=Number(hiText);
+ const min=loText&&Number.isFinite(lo)?lo:20,max=hiText&&Number.isFinite(hi)?hi:350;
+ const rows=bpmEntries.map(entryView).filter(row=>row.bpm>=min&&row.bpm<=max&&(!q||normalized([row.edition,row.artist,row.track,row.position].join(' ')).includes(q)));
+ const sort=$('mibpm-sort').value;
+ if(sort==='bpm-desc')rows.sort((a,b)=>b.bpm-a.bpm);
+ else if(sort==='track')rows.sort((a,b)=>collator.compare(a.track,b.track));
+ else if(sort==='artist')rows.sort((a,b)=>collator.compare(a.artist,b.artist));
+ else rows.sort((a,b)=>a.bpm-b.bpm);
+ return rows;
+}
+function renderMibpm(){
+ const rows=filteredBpm();bpmView=rows;
+ const body=$('mibpm-rows');body.replaceChildren();
+ $('mibpm-table').hidden=!rows.length;
+ $('mibpm-status').textContent=rows.length?'':(bpmEntries.length?'No hay pistas con estos filtros.':'Todavía no has anotado BPM en tu cuenta.');
+ for(const row of rows.slice(0,1000)){
+  const tr=el('tr'),edition=el('td');
+  if(row.record){const b=el('button','edition-link',row.edition);b.type='button';b.onclick=()=>{$('mibpm-dialog').close();detail(row.record);};edition.append(b);}
+  else edition.textContent=row.edition;
+  tr.append(edition,el('td',null,row.artist||'—'),el('td',null,row.track),el('td',null,row.position||'—'),el('td',null,new Intl.NumberFormat('es',{maximumFractionDigits:2}).format(row.bpm)));
+  body.append(tr);
+ }
+}
+async function loadMibpm(){
+ $('mibpm-status').classList.remove('error');$('mibpm-status').textContent='Cargando tus BPM…';
+ try{
+  const data=await apiJson('/api/discogs/bpm-entries');
+  bpmEntries=Array.isArray(data.entries)?data.entries:[];
+  renderMibpm();
+ }catch(err){$('mibpm-status').classList.add('error');$('mibpm-status').textContent=err.message;}
+}
+function currentPlaylist(){return playlists.find(p=>p.id===playlistId)||null;}
+function newPlaylistId(){
+ if(globalThis.crypto?.randomUUID)return crypto.randomUUID();
+ return 'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+}
+function renderPlaylists(){
+ if(!playlists.some(p=>p.id===playlistId))playlistId=playlists[0]?.id||'';
+ const select=$('playlist-select');select.replaceChildren();
+ if(!playlists.length)select.append(new Option('Sin listas',''));
+ else for(const p of playlists)select.append(new Option(p.name+' · '+p.tracks.length,p.id));
+ select.value=playlistId;
+ $('playlist-name').value=currentPlaylist()?.name??'';
+ $('playlist-add').hidden=!pendingTrack;
+ $('playlist-rename').disabled=!currentPlaylist();
+ $('playlist-delete').disabled=!currentPlaylist();
+ const list=$('playlist-tracks');list.replaceChildren();
+ const p=currentPlaylist();
+ if(!p){list.append(el('li',null,'Crea una lista para empezar.'));return;}
+ if(!p.tracks.length){list.append(el('li',null,'Esta lista está vacía. Añade pistas desde una ficha.'));return;}
+ p.tracks.forEach((t,i)=>{
+  const li=el('li'),info=el('div');
+  info.append(el('strong',null,t.title||('Posición '+(t.position||t.track))));
+  info.append(el('small',null,[('Edición '+t.release),t.artist,t.position].filter(Boolean).join(' · ')));
+  const ord=el('div','ord');
+  const up=el('button','btn','↑');up.type='button';up.disabled=i===0;up.title='Subir';up.onclick=()=>movePlaylistTrack(i,-1);
+  const down=el('button','btn','↓');down.type='button';down.disabled=i===p.tracks.length-1;down.title='Bajar';down.onclick=()=>movePlaylistTrack(i,1);
+  const rm=el('button','btn','Quitar');rm.type='button';rm.onclick=()=>removePlaylistTrack(i);
+  ord.append(up,down,rm);li.append(info,ord);list.append(li);
+ });
+}
+async function persistPlaylists(){
+ await apiJson('/api/discogs/playlists',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({playlists})});
+}
+async function playlistAction(change,text){
+ try{
+  change();await persistPlaylists();
+  $('playlist-status').classList.remove('error');$('playlist-status').textContent=text;
+ }catch(err){
+  $('playlist-status').classList.add('error');$('playlist-status').textContent=err.message;
+  try{const data=await apiJson('/api/discogs/playlists');playlists=Array.isArray(data.playlists)?data.playlists:[];}catch{}
+ }
+ renderPlaylists();
+}
+async function openPlaylists(track=null){
+ pendingTrack=track||null;
+ $('playlist-status').classList.remove('error');
+ $('playlist-status').textContent=track?('Pista preparada: '+(track.title||track.track)+'. Elige una lista y pulsa «Añadir pista».'):'';
+ if(!$('playlists-dialog').open)$('playlists-dialog').showModal();
+ try{const data=await apiJson('/api/discogs/playlists');playlists=Array.isArray(data.playlists)?data.playlists:[];}
+ catch(err){$('playlist-status').classList.add('error');$('playlist-status').textContent=err.message;}
+ if(!currentPlaylist())playlistId=playlists[0]?.id||'';
+ renderPlaylists();
+}
+function movePlaylistTrack(index,delta){
+ const p=currentPlaylist();if(!p)return;
+ const to=index+delta;if(to<0||to>=p.tracks.length)return;
+ playlistAction(()=>{const [t]=p.tracks.splice(index,1);p.tracks.splice(to,0,t);},'Orden actualizado.');
+}
+function removePlaylistTrack(index){
+ const p=currentPlaylist();if(!p)return;
+ playlistAction(()=>{p.tracks.splice(index,1);},'Pista quitada de la lista.');
+}
+function wishlistRecord(item){
+ return {key:'wish-'+item.id,source:'api',id:idOf(item.id),title:item.title||'Sin título',artist:item.artist||'Artista sin registrar',year:yearOf(item.year),label:item.label,format:item.format,cover:coverUrl(item.cover)};
+}
+function renderWishlist(data){
+ const grid=$('wishlist-grid');grid.replaceChildren();
+ const items=Array.isArray(data.items)?data.items:[];
+ if(!items.length)grid.append(el('p',null,'Tu lista de deseos está vacía.'));
+ for(const item of items){
+  const r=wishlistRecord(item);
+  const tile=el('button','tile');tile.type='button';tile.append(art(r),el('strong',null,r.title),el('small',null,r.artist));
+  tile.onclick=()=>{$('wishlist-dialog').close();detail(r);};
+  grid.append(tile);
+ }
+ wishlistPages=Math.max(1,Number(data.pagination?.pages)||1);
+ $('wishlist-page').textContent='Página '+wishlistPage+' de '+wishlistPages;
+ $('wishlist-prev').disabled=wishlistPage<=1;$('wishlist-next').disabled=wishlistPage>=wishlistPages;
+}
+async function openWishlist(page=1){
+ wishlistPage=page;
+ $('wishlist-status').classList.remove('error');$('wishlist-status').textContent='Consultando tu lista de deseos…';
+ if(!$('wishlist-dialog').open)$('wishlist-dialog').showModal();
+ try{renderWishlist(await apiJson('/api/discogs/wishlist?page='+wishlistPage));$('wishlist-status').textContent='';}
+ catch(err){$('wishlist-status').classList.add('error');$('wishlist-status').textContent=err.message;}
+}
+function renderSummary(){
+ const groups=new Map();
+ for(const r of records){
+  const match=/^(\d{4})-(\d{2})/.exec(r.addedAt||'');
+  if(!match)continue;
+  const key=match[1]+'-'+match[2];groups.set(key,(groups.get(key)||0)+1);
+ }
+ const list=$('summary-list');list.replaceChildren();
+ if(!groups.size){list.append(el('li',null,'No hay fechas de alta disponibles. Carga tu colección desde Discogs para verlas.'));return;}
+ const format=new Intl.DateTimeFormat('es',{month:'long',year:'numeric',timeZone:'UTC'});
+ for(const [key,count] of [...groups].sort((a,b)=>b[0].localeCompare(a[0]))){
+  const li=el('li');
+  li.append(el('span',null,format.format(new Date(key+'-01T00:00:00Z'))),el('strong',null,count+(count===1?' disco':' discos')));
+  list.append(li);
+ }
+}
+function renderPress(data){
+ const list=$('press-results');list.replaceChildren();
+ const results=Array.isArray(data.results)?data.results:[];
+ if(!results.length){list.append(el('li',null,'No se encontraron candidatas.'));return;}
+ for(const item of results){
+  const r={key:'press-'+item.id,source:'api',id:idOf(item.id),title:item.title||'Sin título',artist:item.artist||'Artista sin registrar',year:yearOf(item.year),label:item.label,format:item.format,cover:coverUrl(item.cover),catno:item.catno};
+  const li=el('li'),b=el('button',null,r.title+' · '+r.artist);b.type='button';
+  b.onclick=()=>{$('press-dialog').close();detail(r);};
+  li.append(b,el('small',null,[r.catno,r.year,r.label,r.format].filter(Boolean).join(' · ')));
+  list.append(li);
+ }
+}
+async function runPressSearch(){
+ const query=$('press-query').value.trim();
+ if(!query){$('press-status').textContent='Escribe un dato de prensado.';return;}
+ $('press-status').classList.remove('error');$('press-status').textContent='Buscando en Discogs…';
+ try{
+  renderPress(await apiJson('/api/discogs/search?type='+encodeURIComponent($('press-type').value)+'&q='+encodeURIComponent(query)));
+  $('press-status').textContent='';
+ }catch(err){$('press-status').classList.add('error');$('press-status').textContent=err.message;}
+}
+function refreshAccountActions(){$('account-actions').hidden=!oauth.connected;}
+$('open-mibpm').onclick=()=>{if(!$('mibpm-dialog').open)$('mibpm-dialog').showModal();loadMibpm();};
+$('open-playlists').onclick=()=>openPlaylists();
+$('open-wishlist').onclick=()=>openWishlist(1);
+$('open-summary').onclick=()=>{renderSummary();if(!$('summary-dialog').open)$('summary-dialog').showModal();};
+$('open-press').onclick=()=>{if(!$('press-dialog').open)$('press-dialog').showModal();};
+$('mibpm-search').oninput=renderMibpm;$('mibpm-min').oninput=renderMibpm;$('mibpm-max').oninput=renderMibpm;$('mibpm-sort').onchange=renderMibpm;
+$('mibpm-export').onclick=()=>{
+ const rows=(bpmView.length?bpmView:filteredBpm());
+ if(!rows.length){$('mibpm-status').textContent='No hay pistas para exportar con estos filtros.';return;}
+ downloadText('takiwasi-bpm.csv',bpmCsv(rows));
+};
+$('playlist-select').onchange=e=>{playlistId=e.target.value;renderPlaylists();};
+$('playlist-create').onclick=()=>{
+ const name=$('playlist-name').value.trim();
+ if(!name){$('playlist-status').textContent='Escribe un nombre para la lista.';return;}
+ const p={id:newPlaylistId(),name:name.slice(0,80),tracks:[]};playlistId=p.id;
+ playlistAction(()=>playlists.push(p),'Lista creada.');
+};
+$('playlist-rename').onclick=()=>{
+ const p=currentPlaylist(),name=$('playlist-name').value.trim();
+ if(!p||!name){$('playlist-status').textContent='Elige una lista y escribe su nuevo nombre.';return;}
+ playlistAction(()=>{p.name=name.slice(0,80);},'Lista renombrada.');
+};
+$('playlist-delete').onclick=()=>{
+ const p=currentPlaylist();if(!p)return;
+ if(!confirm('¿Borrar la lista «'+p.name+'»?'))return;
+ playlistAction(()=>{playlists=playlists.filter(x=>x.id!==p.id);playlistId=playlists[0]?.id||'';},'Lista borrada.');
+};
+$('playlist-add').onclick=()=>{
+ const p=currentPlaylist();if(!p||!pendingTrack)return;
+ if(p.tracks.some(t=>t.release===pendingTrack.release&&t.track===pendingTrack.track)){
+  $('playlist-status').textContent='Esa pista ya está en la lista.';return;
+ }
+ const entry={...pendingTrack};pendingTrack=null;
+ playlistAction(()=>{p.tracks.push(entry);},'Pista añadida a «'+p.name+'».');
+};
+$('wishlist-prev').onclick=()=>openWishlist(Math.max(1,wishlistPage-1));
+$('wishlist-next').onclick=()=>openWishlist(Math.min(wishlistPages,wishlistPage+1));
+$('press-search').onclick=runPressSearch;
+$('press-query').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();runPressSearch();}};
+
 $('fetch-collection').onclick=loadCollection;
 $('csv').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;abortRequest();

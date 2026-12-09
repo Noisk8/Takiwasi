@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 const script=readFileSync(new URL('./src/index.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0];
 new Function(script);
 const pure=script.slice(0,script.indexOf('function el(tag'));
-const ctx={URL};runInNewContext(pure+'; this.p={parseCSV,mapRelease,normalized,coverUrl,bpmOf,trackRows};',ctx);
-const {parseCSV,mapRelease,normalized,coverUrl,bpmOf,trackRows}=ctx.p;
+const ctx={URL};runInNewContext(pure+'; this.p={parseCSV,mapRelease,normalized,coverUrl,listenUrl,bpmOf,trackRows,csvCell,bpmCsv};',ctx);
+const {parseCSV,mapRelease,normalized,coverUrl,listenUrl,bpmOf,trackRows,csvCell,bpmCsv}=ctx.p;
 const [a,b]=parseCSV('\uFEFFArtist,Title,Label,Released,Format,release_id\r\nA,"Hola, ""Luna""",S,1986,Vinyl,10\r\nB,"Línea\nNueva",,0,CD,11');
 assert.equal(a.title,'Hola, "Luna"');assert.equal(a.year,1986);assert.equal(b.title,'Línea\nNueva');assert.equal(b.id,'11');
 assert.equal(parseCSV('Artista;Título;Año\nA;Día;1982')[0].year,1982);
@@ -33,6 +33,46 @@ assert.equal(tracks[2].heading,true);
 assert.equal(tracks[3].position,'B1.1');
 assert.equal(tracks[3].bpm,115);
 assert.equal(tracks[4].duration,'');
+assert.equal(csvCell('Hola, "Luna"'),'"Hola, ""Luna"""');
+assert.equal(csvCell('=HYPERLINK("x")'),'"\'=HYPERLINK(""x"")"');
+assert.equal(csvCell('+1'),"'+1");
+assert.equal(csvCell('-2'),"'-2");
+assert.equal(csvCell('@cmd'),"'@cmd");
+assert.equal(csvCell('Línea\nNueva'),'Línea Nueva');
+const csv=bpmCsv([{edition:'Disco, Uno',artist:'DJ "X"',track:'=Peligro',position:'A1',bpm:123}]);
+assert.ok(csv.startsWith('Edición,Artista,Pista,Posición,BPM\r\n'));
+assert.match(csv,/"Disco, Uno"/);
+assert.match(csv,/"DJ ""X"""/);
+assert.ok(csv.includes("'=Peligro"));
+assert.equal(listenUrl('https://example.org/video'),'https://example.org/video');
+assert.equal(listenUrl('http://example.org/video'),'');
+assert.equal(listenUrl('javascript:alert(1)'),'');
+const linkCtx={el:(tag,cls)=>({tag,cls,children:[],append(...items){this.children.push(...items);}})};
+runInNewContext(script.slice(script.indexOf('function trackSearchLinks'),script.indexOf('function renderTrackTable'))+';this.t=trackSearchLinks;',linkCtx);
+const links=linkCtx.t('DJ Test','Track & One');
+assert.equal(links.children.length,2);
+assert.ok(links.children.every(link=>link.href.startsWith('https://')));
+assert.ok(links.children[0].href.includes(encodeURIComponent('DJ Test Track & One')));
+assert.match(links.children[0].title,/búsqueda/);
+assert.ok(linkCtx.t('','Only title').children[1].href.includes(encodeURIComponent('Only title')));
+const fields={'mibpm-search':'','mibpm-min':'115','mibpm-max':'125','mibpm-sort':'bpm-asc'};
+const bpmCtx={
+ records:[{id:'42',title:'Disco',artist:'Artista'}],
+ releaseCache:new Map([['42',{data:{tracklist:[{title:'Tema',position:'A1'}]}}]]),
+ bpmEntries:[{release:'42',track:'pos:A1',bpm:120},{release:'9',track:'pos:B2',bpm:130,title:'',artist:'',position:''}],
+ normalized,bpmOf,collator:new Intl.Collator('es'),
+ $:id=>({value:fields[id]??''}),
+ trackRows:()=>[{title:'Tema',position:'A1'}]
+};
+runInNewContext(script.slice(script.indexOf('function findRecord'),script.indexOf('function renderMibpm'))+';this.v={entryView,filteredBpm};',bpmCtx);
+assert.deepEqual(JSON.parse(JSON.stringify(bpmCtx.v.entryView(bpmCtx.bpmEntries[0]))),{release:'42',record:bpmCtx.records[0],edition:'Disco',artist:'Artista',track:'Tema',position:'A1',bpm:120});
+const orphan=bpmCtx.v.entryView(bpmCtx.bpmEntries[1]);
+assert.equal(orphan.edition,'Edición 9');
+assert.equal(orphan.track,'Posición B2');
+assert.equal(orphan.artist,'');
+assert.deepEqual(bpmCtx.v.filteredBpm().map(row=>row.bpm),[120]);
+fields['mibpm-max']='';fields['mibpm-sort']='bpm-desc';
+assert.deepEqual(bpmCtx.v.filteredBpm().map(row=>row.bpm),[130,120]);
 console.log('27 checks passed (CSV, metadata mapping, track positions and BPM).');
 
 // Exercise the actual BPM input handlers across track and release changes.
@@ -71,7 +111,7 @@ const personalField=inputs.at(-1);
 assert.equal(personalField.value,126);
 personalField.value='128,5';
 await personalField.change();
-assert.deepEqual(savedRequest,{path:'/api/discogs/bpms/42',edit:{track:'pos:A1',bpm:128.5}});
+assert.deepEqual(savedRequest,{path:'/api/discogs/bpms/42',edit:{track:'pos:A1',bpm:128.5,title:'Pista',position:'A1'}});
 assert.equal(notes['pos:A1'],128.5);
 assert.equal(values.size,0);
 console.log('Account BPM field loads and writes the release annotation.');

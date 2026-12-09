@@ -84,16 +84,51 @@ function projectRelease(d){
  const images=take(d.images,100);
  const front=images.find(image=>image?.type==='primary');
  const secondary=images.find(image=>image?.type==='secondary' && image.uri && image.uri!==front?.uri);
+ const identifiers=take(d.identifiers,100).filter(x=>x&&typeof x==='object');
+ const pick=pattern=>identifiers.filter(x=>pattern.test(String(x.type??''))).map(x=>bodyText(x.value,140)).filter(Boolean).slice(0,10);
  return {id:d.id,secondaryImage:bodyText(secondary?.uri,2000),country:bodyText(d.country,60),genres:value(d.genres,20),styles:value(d.styles,30),
   labels:take(d.labels,30).map(x=>({name:bodyText(x?.name),catno:bodyText(x?.catno,60)})),
-  notes:bodyText(d.notes,1400),tracklist:tracks(d.tracklist)};
+  notes:bodyText(d.notes,1400),tracklist:tracks(d.tracklist),
+  videos:take(d.videos,50).filter(v=>v&&typeof v==='object').map(v=>({uri:bodyText(v.uri,2000),title:bodyText(v.title,180)})).filter(v=>/^https:\/\//i.test(v.uri)),
+  barcodes:pick(/barcode/i),runouts:pick(/runout|matrix/i)};
 }
 function projectCollection(d){
  const names=a=>take(a,16).map(x=>({name:bodyText(x?.name)}));
  return {pagination:{pages:Number(d.pagination?.pages)||1},releases:take(d.releases,100).map(x=>{
   const b=x?.basic_information??{};
-  return {id:x?.id,folder_id:x?.folder_id,rating:x?.rating,basic_information:{genres:value(b.genres,30),styles:value(b.styles,60),id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
+  return {id:x?.id,folder_id:x?.folder_id,rating:x?.rating,date_added:bodyText(x?.date_added,32),basic_information:{genres:value(b.genres,30),styles:value(b.styles,60),id:b.id,title:bodyText(b.title),year:b.year,artists:names(b.artists),labels:names(b.labels),formats:names(b.formats),cover_image:bodyText(b.cover_image,1500),thumb:bodyText(b.thumb,1500)}};
  })};
+}
+function projectWishlist(d){
+ return {pagination:{pages:Number(d.pagination?.pages)||1},items:take(d.wishes,100).map(x=>{
+  const b=x?.basic_information??{};
+  const first=a=>Array.isArray(a)&&a[0]?.name?bodyText(a[0].name):'';
+  return {id:b.id??x?.id,date_added:bodyText(x?.date_added,32),notes:bodyText(x?.notes,500),title:bodyText(b.title),year:b.year,
+   artist:first(b.artists),label:first(b.labels),format:first(b.formats),cover:bodyText(b.cover_image,1500)||bodyText(b.thumb,1500)};
+ }).filter(x=>x.id)};
+}
+function projectSearch(d){
+ return {pagination:{pages:Number(d.pagination?.pages)||1},results:take(d.results,50).map(x=>({
+  id:Number(x?.id)||0,title:bodyText(x?.title),year:x?.year,artist:bodyText(x?.artist),label:bodyText(x?.label,180),
+  format:bodyText(x?.format,180),catno:bodyText(x?.catno,60),cover:bodyText(x?.cover_image,1500)||bodyText(x?.thumb,1500)
+ })).filter(x=>Number.isSafeInteger(x.id)&&x.id>0)};
+}
+function validPlaylists(input){
+ if(!Array.isArray(input)||input.length>100)throw Error('Listas inválidas.');
+ const ids=new Set();
+ return input.map(p=>{
+  const id=typeof p?.id==='string'&&/^[a-z0-9][a-z0-9-]{0,63}$/i.test(p.id)?p.id:'';
+  const name=bodyText(p?.name,80).trim();
+  if(!id||!name||ids.has(id))throw Error('Lista inválida.');
+  ids.add(id);
+  const tracks=Array.isArray(p.tracks)?p.tracks.slice(0,500).map(t=>{
+   const release=typeof t?.release==='string'&&/^[1-9][0-9]{0,11}$/.test(t.release)?t.release:'';
+   const track=typeof t?.track==='string'&&t.track.trim()&&t.track.length<=256?t.track:'';
+   if(!release||!track)throw Error('Pista inválida.');
+   return {release,track,title:bodyText(t.title),artist:bodyText(t.artist),position:bodyText(t.position,30)};
+  }):[];
+  return {id,name,tracks};
+ });
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
@@ -158,7 +193,7 @@ export default {async fetch(req,env){
   return status;
  }
  if(url.origin!==host)return json({error:'Abre Takiwasi en su dirección publicada.'},400);
- if(req.method==='POST'&&req.headers.get('origin')!==host)return json({error:'Solicitud de otro origen.'},403);
+ if(['POST','PUT'].includes(req.method)&&req.headers.get('origin')!==host)return json({error:'Solicitud de otro origen.'},403);
  if(path==='/api/discogs/logout'&&req.method==='POST')return redirect('/?discogs=disconnected',[cookie(SESSION,'',0),cookie(REQUEST,'',0)]);
  if(path==='/api/discogs/start'&&req.method==='POST'){
   if(!configured(env))return redirect('/?discogs=setup');
@@ -195,14 +230,30 @@ export default {async fetch(req,env){
  }
  const isCollection=path==='/api/discogs/collection';
  const isFolders=path==='/api/discogs/folders';
+ const isWishlist=path==='/api/discogs/wishlist';
+ const isSearch=path==='/api/discogs/search';
  const release=/^\/api\/discogs\/release\/([0-9]{1,12})$/.exec(path);
  const bpms=/^\/api\/discogs\/bpms\/([1-9][0-9]{0,11})$/.exec(path);
  const bpmRequest=env.bpmStore && bpms && ['GET','POST'].includes(req.method);
- if(!bpmRequest && (req.method!=='GET'||(!isCollection&&!isFolders&&!release)))return json({error:'No encontrado.'},404);
+ const entriesRequest=env.bpmStore && path==='/api/discogs/bpm-entries' && req.method==='GET';
+ const playlistsRequest=env.bpmStore && path==='/api/discogs/playlists' && ['GET','PUT'].includes(req.method);
+ const readRequest=req.method==='GET' && (isCollection||isFolders||isWishlist||isSearch||release);
+ if(!readRequest && !bpmRequest && !entriesRequest && !playlistsRequest)return json({error:'No encontrado.'},404);
  if(!configured(env))return json({error:'El acceso con Discogs aún no está configurado.'},503);
  const s=await unseal(env,req,SESSION,user);
  if(!s||!validUser(s.username)||!validToken(s.access)||!validToken(s.secret))return json({error:'Conecta tu cuenta de Discogs para continuar.'},401);
  if(!allowed(env,s.username))return json({error:'Esta cuenta no tiene acceso a Takiwasi.'},403);
+ if(entriesRequest||playlistsRequest){
+  if(!Number.isSafeInteger(s.id)||s.id<=0)return json({error:'Desconecta y vuelve a conectar Discogs para activar tus datos por cuenta.'},409);
+  if(entriesRequest)return json({entries:await env.bpmStore.entries(s.id)});
+  if(req.method==='GET')return json({playlists:await env.bpmStore.playlists(s.id)});
+  if(req.headers.get('content-type')!=='application/json')return json({error:'Se requiere JSON.'},415);
+  const payload=await req.json().catch(()=>null);
+  let list;
+  try{list=validPlaylists(payload?.playlists);}catch{return json({error:'Listas inválidas.'},400);}
+  await env.bpmStore.savePlaylists(s.id,list);
+  return json({saved:true});
+ }
  if(bpmRequest){
   if(!Number.isSafeInteger(s.id)||s.id<=0)return json({error:'Desconecta y vuelve a conectar Discogs para activar tus BPM por cuenta.'},409);
   const releaseId=bpms[1];
@@ -212,12 +263,22 @@ export default {async fetch(req,env){
   if(!edit || typeof edit.track!=='string' || !edit.track.trim() || edit.track.length>256 ||
      !(edit.bpm===null || (typeof edit.bpm==='number' && edit.bpm>=20 && edit.bpm<=350 &&
        /^\d+(?:\.\d{1,2})?$/.test(String(edit.bpm)))))return json({error:'Pista o BPM inválido.'},400);
-  await env.bpmStore.save(s.id,releaseId,edit.track,edit.bpm);
+  await env.bpmStore.save(s.id,releaseId,edit.track,edit.bpm,{title:bodyText(edit.title,180),artist:bodyText(edit.artist,180),position:bodyText(edit.position,30)});
   return json({saved:true});
  }
  const page=Number(url.searchParams.get('page')??1);
- if(isCollection&&(!Number.isSafeInteger(page)||page<1))return json({error:'Página fuera de rango.'},400);
- const upstream=isFolders?'/users/'+percent(s.username)+'/collection/folders':isCollection?'/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page:'/releases/'+release[1];
+ if((isCollection||isWishlist||isSearch)&&(!Number.isSafeInteger(page)||page<1))return json({error:'Página fuera de rango.'},400);
+ let upstream;
+ if(isFolders)upstream='/users/'+percent(s.username)+'/collection/folders';
+ else if(isCollection)upstream='/users/'+percent(s.username)+'/collection/folders/0/releases?per_page=100&page='+page;
+ else if(isWishlist)upstream='/users/'+percent(s.username)+'/wishlist?per_page=100&page='+page+'&sort=added&sort_order=desc';
+ else if(isSearch){
+  const type=url.searchParams.get('type')??'q';
+  const q=bodyText(url.searchParams.get('q')??'',200).trim();
+  if(!q)return json({error:'Escribe un número de catálogo, código de barras o matriz.'},400);
+  const param=type==='barcode'?'barcode':type==='catno'?'catno':'q';
+  upstream='/database/search?'+param+'='+encodeURIComponent(q)+'&per_page=25&page='+page;
+ }else upstream='/releases/'+release[1];
  try{
   const response=await discogs(env,upstream,{oauth:{oauth_token:s.access},secret:s.secret});
   const messages={401:'La autorización venció o fue revocada. Desconecta y vuelve a conectar Discogs.',403:'Discogs no autorizó esta consulta.',404:'Discogs no encontró ese recurso.',429:'Discogs limitó temporalmente las consultas. Intenta más tarde.'};
@@ -228,6 +289,11 @@ export default {async fetch(req,env){
    return json({folders:d.folders.filter(f=>Number.isSafeInteger(f?.id)&&f.id>0).map(f=>({id:f.id,name:bodyText(f.name)}))});
   }
   if(isCollection&&!Array.isArray(d.releases))return json({error:'Respuesta inesperada de Discogs.'},502);
-  return json(isCollection?projectCollection(d):projectRelease(d));
+  if(isWishlist&&!Array.isArray(d.wishes))return json({error:'Respuesta inesperada de Discogs.'},502);
+  if(isSearch&&!Array.isArray(d.results))return json({error:'Respuesta inesperada de Discogs.'},502);
+  if(isCollection)return json(projectCollection(d));
+  if(isWishlist)return json(projectWishlist(d));
+  if(isSearch)return json(projectSearch(d));
+  return json(projectRelease(d));
  }catch{return json({error:'No se pudo consultar Discogs. Intenta de nuevo.'},502);}
 }};
